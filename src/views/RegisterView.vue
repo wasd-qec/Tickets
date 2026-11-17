@@ -1,118 +1,50 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { RouterLink, useRouter } from 'vue-router'
-import { useToast } from '@/composables/useToast'
-import { api } from '@/services/api'
+import { useRouter } from 'vue-router'
+import { createUser } from '@/services/api'
 
+const username = ref("")
+const password = ref("")
 const router = useRouter()
-const { showToast } = useToast()
 
-const username = ref('')
-const password = ref('')
-const usernameError = ref('')
-const passwordError = ref('')
-const serverError = ref('')
-const isLoading = ref(false)
+async function SubmitRegistration() {
+  const user = username.value.trim()
+  const pass = password.value
 
-async function handleRegister() {
-  usernameError.value = ''
-  passwordError.value = ''
-  serverError.value = ''
-
-  const trimmed = username.value.trim()
-  if (trimmed.length < 3 || !/^[a-zA-Z0-9_]+$/.test(trimmed)) {
-    usernameError.value = 'Username must be alphanumeric and at least 3 characters.'
+  if (!user || !pass) {
+    alert('Please enter both username and password.')
+    return
+  }
+  if (user.length < 3) {
+    alert('Username must be at least 3 characters long.')
+    return
+  }
+  if (pass.length < 6) {
+    alert('Password must be at least 6 characters long.')
+    return
   }
 
-  if (password.value.length < 6) {
-    passwordError.value = 'Password must be at least 6 characters.'
-  }
-
-  if (usernameError.value || passwordError.value) return
-
-  isLoading.value = true
   try {
-    const users = await api.getUsers()
-    const duplicate = users.some(
-      (u) => u.username.toLowerCase() === trimmed.toLowerCase(),
-    )
-    if (duplicate) {
-      serverError.value = 'Username already exists.'
-      showToast('Username already exists', 'error')
-      return
-    }
-
-    const newUser = {
-      id: Date.now(),
-      username: trimmed,
-      role: 'CLIENT' as const,
-      createdAt: new Date().toISOString(),
-    }
-
-    await api.createUser(newUser)
-
-    showToast('Account registered successfully. Please log in.', 'success')
-    router.push({ path: '/login', query: { registered: '1' } })
-  } catch (err) {
-    serverError.value = 'Failed to create account. Please ensure mock API server is running.'
-    showToast('Registration failed', 'error')
-  } finally {
-    isLoading.value = false
+    await createUser({
+      username: user,
+      password: pass,
+      role: 'CLIENT',
+    })
+    
+    alert('Registration successful! Please log in.')
+    router.push('/login')
+  } catch (error) {
+    alert('Failed to register. Is the server running?')
   }
 }
 </script>
-
 <template>
-  <div class="auth-page">
-    <div class="auth-card">
-      <div class="auth-header">
-        <RouterLink to="/" class="brand-logo">
-          <span class="brand-icon">HD</span>
-          <span>HelpDesk</span>
-        </RouterLink>
-        <h1 class="auth-title">Create your account</h1>
-        <p class="auth-subtitle">Report and track IT support requests</p>
-      </div>
-
-      <div v-if="serverError" class="alert-error">
-        {{ serverError }}
-      </div>
-
-      <form class="auth-form" @submit.prevent="handleRegister" novalidate>
-        <div class="form-group">
-          <label for="reg-username">Username</label>
-          <input
-            id="reg-username"
-            v-model="username"
-            type="text"
-            placeholder="Alphanumeric, min 3 characters"
-            required
-          />
-          <span v-if="usernameError" class="field-error">{{ usernameError }}</span>
-        </div>
-
-        <div class="form-group">
-          <label for="reg-password">Password</label>
-          <input
-            id="reg-password"
-            v-model="password"
-            type="password"
-            placeholder="Minimum 6 characters"
-            required
-          />
-          <span v-if="passwordError" class="field-error">{{ passwordError }}</span>
-        </div>
-
-        <button type="submit" class="btn-submit" :disabled="isLoading">
-          {{ isLoading ? 'Registering...' : 'Register' }}
-        </button>
-      </form>
-
-      <p class="auth-footer">
-        <RouterLink to="/login">Back to login</RouterLink>
-      </p>
-    </div>
-  </div>
+  <div>RegisterView</div>
+  <p>Username</p>
+  <input v-model="username" type="text" placeholder="Enter your username">
+  <p>Password</p>
+  <input v-model="password" type="password" placeholder="Enter your password">
+  <button type="button" @click="SubmitRegistration">Register</button>
 </template>
 
 <style scoped>

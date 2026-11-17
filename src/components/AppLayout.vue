@@ -76,13 +76,9 @@ function handleLogout() {
     </header>
 
     <div class="body">
-      <div
-        v-if="mobileMenuOpen"
-        class="sidebar-backdrop"
-        @click="mobileMenuOpen = false"
-      ></div>
-
-      <aside class="sidebar" :class="{ open: mobileMenuOpen }">
+      <!-- 2. Left Sidebar -->
+      <aside class="sidebar">
+        <!-- Render navigation links for the current role -->
         <RouterLink
           v-for="link in navLinks"
           :key="link.to"
