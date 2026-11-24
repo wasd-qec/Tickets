@@ -1,6 +1,7 @@
 import { ref, computed } from 'vue'
 import { defineStore } from 'pinia'
 import type { User } from '@/Data/User'
+import { getUsers } from '@/services/api'
 
 export const useAuthStore = defineStore('auth', () => {
   // 1. State: current user reference
@@ -15,6 +16,19 @@ export const useAuthStore = defineStore('auth', () => {
     return '/tickets'
   })
 
+  async function login(username: string): Promise<User | null> {
+    try {
+      const users = await getUsers()
+      const found = users.find((u) => u.username.toLowerCase() === username.trim().toLowerCase())
+      if (found) {
+        setUser(found)
+        return found
+      }
+    } catch {
+      return null
+    }
+    return null
+  }
   // 3. Actions: mutate state
   function setUser(user: User) {
     currentUser.value = user
@@ -30,5 +44,6 @@ export const useAuthStore = defineStore('auth', () => {
     homeRoute,
     setUser,
     clearUser,
+    login,
   }
 })
