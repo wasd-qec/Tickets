@@ -1,81 +1,20 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
-import { useAuthStore } from '@/stores/auth'
-import { api } from '@/services/api'
-import type { Stage, Tickets } from '@/Data/Ticket'
-import type { Category } from '@/Data/Categories'
-import StatusBadge from '@/components/StatusBadge.vue'
-import PriorityBadge from '@/components/PriorityBadge.vue'
+  import {ref, computed, onMounted} from 'vue'
+  import type {Ticket} from '@/Data/Ticket'
+  import { useRouter } from 'vue-router'
+  import { getTickets, getCategories} from '@/services/api'
+  import type { Category } from '@/Data/Categories'
+  import StatusBadge from '@/components/StatusBadge.vue'
+  import PriorityBadge from '@/components/PriorityBadge.vue'
+  import { useAuthStore } from '@/stores/auth'
 
-const router = useRouter()
-const auth = useAuthStore()
+  const router = useRouter();
+  const auth = useAuthStore();
+  const Categories = getCategories();
+  const isloading = ref(true);
 
-const tickets = ref<Tickets[]>([])
-const categories = ref<Category[]>([])
-const isLoading = ref(true)
-const errorMessage = ref('')
-
-const filter = ref<'all' | 'open' | 'closed'>('all')
-
-async function fetchData() {
-  isLoading.value = true
-  errorMessage.value = ''
-  try {
-    const [tData, cData] = await Promise.all([
-      api.getTickets(),
-      api.getCategories(),
-    ])
-    tickets.value = tData
-    categories.value = cData
-  } catch {
-    errorMessage.value = 'Failed to load tickets. Please ensure mock API server is running.'
-  } finally {
-    isLoading.value = false
-  }
-}
-
-onMounted(() => {
-  fetchData()
-})
-
-const myTickets = computed(() => {
-  const currentUserId = auth.currentUser?.id
-  if (!currentUserId) return []
-  return tickets.value.filter((t) => t.CreateBy === currentUserId)
-})
-
-const filteredTickets = computed(() => {
-  const openStages: Stage[] = ['Opened', 'In Progress']
-  const closedStages: Stage[] = ['Resolved', 'Closed', 'Cancelled']
-
-  if (filter.value === 'open') {
-    return myTickets.value.filter((t) => openStages.includes(t.Stage))
-  }
-  if (filter.value === 'closed') {
-    return myTickets.value.filter((t) => closedStages.includes(t.Stage))
-  }
-  return myTickets.value
-})
-
-function getCategoryName(categoryId: number) {
-  const found = categories.value.find((c) => c.CategroyID === categoryId)
-  return found ? String(found.name) : 'General'
-}
-
-function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  })
-}
-
-function goToDetail(id: string | number) {
-  router.push(`/tickets/${id}`)
-}
+  const Tickets = ref<Ticket[]>([]);
 </script>
-
 <template>
   <div class="my-tickets-page">
     <div class="page-header">
