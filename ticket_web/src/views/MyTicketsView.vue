@@ -7,7 +7,10 @@
   import StatusBadge from '@/components/StatusBadge.vue'
   import PriorityBadge from '@/components/PriorityBadge.vue'
   import { useAuthStore } from '@/stores/auth'
-
+  //My ticket need to verify who it is
+  //Then it shows only the specific person
+  //Each ticket should have a card, with badges
+  
   const router = useRouter();
   const auth = useAuthStore();
   const Categories = getCategories();
