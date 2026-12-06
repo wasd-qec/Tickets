@@ -8,6 +8,7 @@
   import PriorityBadge from '@/components/PriorityBadge.vue'
   import { useAuthStore } from '@/stores/auth'
   import type { Category } from '@/Data/Categories'
+  import { getCategoryName } from '@/utils/lookups'
   //My ticket need to verify who it is
   //Then it shows only the specific person
   //Each ticket should have a card, with badges
@@ -30,12 +31,13 @@
     if (activeTab.value === 'closed') {
     return myTickets.value.filter((t) => ['RESOLVED', 'CLOSED', 'CANCELLED'].includes(t.status))
   }
-  return myTickets.value
-  })
-  function getCategoryName(catId: number): string {
-  const found = categories.value.find((c) => c.id === catId)
-  return found ? found.name : 'General'
-}
+  if (activeTab.value === 'closed') {
+    return ownTickets.filter((t) =>
+      ['RESOLVED', 'CLOSED', 'CANCELLED'].includes(t.status),
+    )
+  }
+  return ownTickets
+})  
   async function loadData(){
     isloading.value= true;
     errorMessage.value=''
@@ -57,101 +59,39 @@
 
 </script>
 <template>
-  <div class="my-tickets-page">
-    <div class="page-header">
-      <div>
-        <h1 class="page-title">My Tickets</h1>
-        <p class="page-subtitle">Track the status of your reported issues</p>
-      </div>
+  <div class="my-Ticket">
+    <h2>My Tickets</h2>
 
-      <button type="button" class="btn-create" @click="router.push('/tickets/new')">
-        + New Ticket
-      </button>
+    <div class="tabs">
+      <button type="button" :class="{ active: activeTab === 'all' }" @click="activeTab = 'all'">All</button>
+      <button type="button" :class="{ active: activeTab === 'open' }" @click="activeTab = 'open'">Open</button>
+      <button type="button" :class="{ active: activeTab === 'closed' }" @click="activeTab = 'closed'">Closed</button>
     </div>
 
-    <div class="tabs-card">
-      <div class="filter-tabs">
-        <button
-          type="button"
-          class="tab-btn"
-          :class="{ active: filter === 'all' }"
-          @click="filter = 'all'"
-        >
-          All ({{ myTickets.length }})
-        </button>
-        <button
-          type="button"
-          class="tab-btn"
-          :class="{ active: filter === 'open' }"
-          @click="filter = 'open'"
-        >
-          Open
-        </button>
-        <button
-          type="button"
-          class="tab-btn"
-          :class="{ active: filter === 'closed' }"
-          @click="filter = 'closed'"
-        >
-          Resolved / Closed
-        </button>
-      </div>
+     <div v-if="isloading">Loading your tickets...</div>
+
+     <div v-else-if="errorMessage">
+      <p>{{ errorMessage }}</p>
+      <button type="button" @click="loadData">Retry</button>
     </div>
 
-    <div v-if="isLoading" class="state-card">
-      <div class="spinner"></div>
-      <p class="state-text">Loading your tickets...</p>
-    </div>
+    <div v-else-if="myTickets.length === 0">No tickets found.</div>
 
-    <div v-else-if="errorMessage" class="state-card error-card">
-      <p class="error-text">{{ errorMessage }}</p>
-      <button type="button" class="btn-primary" @click="fetchData">Retry</button>
-    </div>
-
-    <div v-else-if="filteredTickets.length === 0" class="empty-card">
-      <p class="empty-title">No tickets found</p>
-      <p class="empty-subtitle">
-        {{
-          filter === 'all'
-            ? "You haven't submitted any support tickets yet."
-            : 'No tickets match the selected status filter.'
-        }}
-      </p>
-      <button
-        v-if="filter === 'all'"
-        type="button"
-        class="btn-primary"
-        @click="router.push('/tickets/new')"
-      >
-        Create your first ticket
-      </button>
-    </div>
-
-    <div v-else class="tickets-grid">
+    <div v-else class="ticket-list">
       <div
-        v-for="ticket in filteredTickets"
-        :key="(ticket as any).id || ticket.TicketID"
+        v-for="t in myTickets"
+        :key="t.id"
         class="ticket-card"
-        @click="goToDetail((ticket as any).id || ticket.TicketID)"
+        @click="router.push(`/tickets/${t.id}`)"
       >
-        <div class="ticket-header">
-          <span class="ticket-id">#{{ ticket.TicketID || (ticket as any).id }}</span>
-          <div class="badges">
-            <PriorityBadge :priority="ticket.Priority" />
-            <StatusBadge :Stage="ticket.Stage" />
-          </div>
-        </div>
-
-        <h3 class="ticket-title">{{ ticket.Name }}</h3>
-        <p v-if="ticket.Description" class="ticket-desc">{{ ticket.Description }}</p>
-
-        <div class="ticket-footer">
-          <span class="category-tag">{{ getCategoryName(ticket.CategoryID) }}</span>
-          <span class="ticket-date">{{ formatDate(ticket.CreateAt) }}</span>
-        </div>
+      <div>#{{ t.id }} — {{ t.title }}</div>
+      <div>{{ getCategoryName(categories, t.categoryId) }}</div>
+      <StatusBadge :status="t.status" />
+      <PriorityBadge :priority="t.priority" />
       </div>
     </div>
   </div>
+
 </template>
 
 <style scoped>

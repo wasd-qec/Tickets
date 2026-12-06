@@ -1,585 +1,166 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { useAuthStore } from '@/stores/auth'
-import { useToast } from '@/composables/useToast'
-import { api } from '@/services/api'
-import type { Priority, Stage, Tickets } from '@/Data/Ticket'
-import type { Category } from '@/Data/Categories'
-import type { Comment } from '@/Data/Comment'
-import type { User } from '@/Data/User'
-import StatusBadge from '@/components/StatusBadge.vue'
-import PriorityBadge from '@/components/PriorityBadge.vue'
-import RoleBadge from '@/components/RoleBadge.vue'
-import ConfirmModal from '@/components/ConfirmModal.vue'
+  import type { Ticket } from '@/Data/Ticket';
+  import type { Category } from '@/Data/Categories';
+  import type { Comment } from '@/Data/Comment';
+  import type { User } from '@/Data/User';
+  import {ref, computed, onMounted} from 'vue';
+  import {useRouter, useRoute} from 'vue-router';
+  import { useAuthStore } from '@/stores/auth';
+  import { getCategoryName, getUserName } from '@/utils/lookups';
+  import { getTicketById, getCommentsByTicket, getCategories, getUsers, addComment, getUserById, updateTicket} from '@/services/api'
 
-const route = useRoute()
-const router = useRouter()
-const auth = useAuthStore()
-const { showToast } = useToast()
+  const route = useRoute();
+  const auth = useAuthStore();
+  const router = useRouter();
 
-const ticketId = computed(() => String(route.params.id))
+  const ticketId = route.params.id as string
+  const ticket = ref<Ticket | null>(null);
+  const comments = ref<Comment[]>([]);
+  const categories = ref<Category[]>([]);
+  const newComment = ref('');
+  const errorMessage = ref('');
+  const isloading = ref(true);
+  const users = ref<User[]>([]);
+  const isForbidden = ref(false);
 
-const ticket = ref<Tickets | null>(null)
-const comments = ref<Comment[]>([])
-const categories = ref<Category[]>([])
-const users = ref<User[]>([])
-const isLoading = ref(true)
-const errorMessage = ref('')
-const isForbidden = ref(false)
-
-const newCommentText = ref('')
-const isSubmittingComment = ref(false)
-const showCloseConfirm = ref(false)
-const commentToDelete = ref<Comment | null>(null)
-const isDeletingComment = ref(false)
-
-async function fetchTicketData() {
-  isLoading.value = true
-  errorMessage.value = ''
-  isForbidden.value = false
-
-  try {
-    const id = ticketId.value
-    const [tData, catData, uData] = await Promise.all([
-      api.getTicketById(id),
-      api.getCategories(),
-      api.getUsers(),
-    ])
-
-    if (auth.currentUser?.role === 'CLIENT' && Number(tData.CreateBy) !== Number(auth.currentUser.id)) {
-      isForbidden.value = true
-      isLoading.value = false
-      return
+  async function loadingData(){
+    isloading.value=true;
+    errorMessage.value='';
+    isForbidden.value=false;
+    try{
+      const [tData, cData, catData, uData] = await Promise.all([
+        getTicketById(ticketId),
+        getCommentsByTicket(ticketId),
+        getCategories(),
+        getUsers(),
+      ])
+      if (auth.currentUser?.role === 'CLIENT' && Number(tData.authorId) !== Number(auth.currentUser.id)) {
+      isForbidden.value = true;
+      return;
     }
-
-    const queryIds = Array.from(new Set([id, String(tData.TicketID), String(tData.id)].filter(Boolean)))
-    const commentBatches = await Promise.all(
-      queryIds.map((qId) => api.getCommentsByTicket(qId).catch(() => [] as Comment[]))
-    )
-    const mergedComments = Array.from(
-      new Map(commentBatches.flat().map((c) => [(c.id || c.CommentID), c])).values()
-    )
-
-    ticket.value = tData
-    comments.value = mergedComments
-    categories.value = catData
-    users.value = uData
-  } catch {
-    errorMessage.value = 'Failed to load ticket details or ticket not found.'
-  } finally {
-    isLoading.value = false
-  }
-}
-
-onMounted(() => {
-  fetchTicketData()
-})
-
-const author = computed(() => users.value.find((u) => String(u.id) === String(ticket.value?.CreateBy)))
-const assignee = computed(() => users.value.find((u) => String(u.id) === String(ticket.value?.Assignto)))
-const category = computed(() => categories.value.find((c) => c.CategroyID === ticket.value?.CategoryID))
-const techUsers = computed(() => users.value.filter((u) => u.role === 'TECHNICIAN' || u.role === 'ADMIN'))
-
-const isClient = computed(() => auth.currentUser?.role === 'CLIENT')
-const isTech = computed(() => auth.currentUser?.role === 'TECHNICIAN')
-const isAdmin = computed(() => auth.currentUser?.role === 'ADMIN')
-
-const isAssignedTech = computed(() => {
-  if (!ticket.value || !auth.currentUser) return false
-  return String(ticket.value.Assignto) === String(auth.currentUser.id)
-})
-
-const isOtherTech = computed(() => {
-  if (!ticket.value || !isTech.value) return false
-  return ticket.value.Assignto !== undefined && String(ticket.value.Assignto) !== String(auth.currentUser?.id)
-})
-
-const canStaffAct = computed(() => {
-  if (isAdmin.value) return true
-  if (isTech.value && (ticket.value?.Assignto === undefined || isAssignedTech.value)) return true
-  return false
-})
-
-const canPostComment = computed(() => {
-  if (ticket.value?.Stage === 'Closed' || ticket.value?.Stage === 'Cancelled') return false
-  if (isAdmin.value) return true
-  if (isClient.value && ticket.value?.CreateBy === auth.currentUser?.id) return true
-  if (isTech.value && isAssignedTech.value) return true
-  return false
-})
-
-async function handleClaim() {
-  if (!ticket.value || !auth.currentUser) return
-  const now = new Date().toISOString()
-  try {
-    const updated = await api.updateTicket(ticket.value.id || ticket.value.TicketID, {
-      Assignto: auth.currentUser.id,
-      Stage: ticket.value.Stage === 'Opened' ? 'In Progress' : ticket.value.Stage,
-      UpdatedAt: now,
-    })
-    ticket.value = updated
-
-    const sysComment = await api.addComment({
-      TicketID: ticket.value.TicketID,
-      CreateBy: auth.currentUser.id,
-      SystemMessage: true,
-      Message: `Ticket claimed by ${auth.currentUser.username}.`,
-      creatAt: now,
-    })
-    comments.value.push(sysComment)
-    showToast('Ticket claimed successfully', 'success')
-  } catch {
-    showToast('Failed to claim ticket', 'error')
-  }
-}
-
-async function handleAssigneeChange(event: Event) {
-  if (!ticket.value || !auth.currentUser) return
-  const target = event.target as HTMLSelectElement
-  const newAssigneeId = target.value ? target.value : undefined
-  const now = new Date().toISOString()
-  const assignedUser = users.value.find((u) => String(u.id) === String(newAssigneeId))
-
-  try {
-    const updated = await api.updateTicket(ticket.value.id || ticket.value.TicketID, {
-      Assignto: newAssigneeId,
-      UpdatedAt: now,
-    })
-    ticket.value = updated
-
-    const msg = assignedUser
-      ? `Ticket assigned to ${assignedUser.username} by ${auth.currentUser.username}.`
-      : `Ticket unassigned by ${auth.currentUser.username}.`
-    const sysComment = await api.addComment({
-      TicketID: ticket.value.TicketID,
-      CreateBy: auth.currentUser.id,
-      SystemMessage: true,
-      Message: msg,
-      creatAt: now,
-    })
-    comments.value.push(sysComment)
-    showToast('Assignee updated', 'success')
-  } catch {
-    showToast('Failed to update assignee', 'error')
-  }
-}
-
-async function handleCategoryChange(event: Event) {
-  if (!ticket.value || !auth.currentUser) return
-  const target = event.target as HTMLSelectElement
-  const newCatId = Number(target.value)
-  const catObj = categories.value.find((c) => c.CategroyID === newCatId)
-  const now = new Date().toISOString()
-
-  try {
-    const updated = await api.updateTicket(ticket.value.id || ticket.value.TicketID, {
-      CategoryID: newCatId,
-      UpdatedAt: now,
-    })
-    ticket.value = updated
-
-    const sysComment = await api.addComment({
-      TicketID: ticket.value.TicketID,
-      CreateBy: auth.currentUser.id,
-      SystemMessage: true,
-      Message: `Category changed to ${catObj?.name || 'General'}.`,
-      creatAt: now,
-    })
-    comments.value.push(sysComment)
-    showToast('Category updated', 'success')
-  } catch {
-    showToast('Failed to update category', 'error')
-  }
-}
-
-async function handlePriorityChange(event: Event) {
-  if (!ticket.value || !auth.currentUser) return
-  const target = event.target as HTMLSelectElement
-  const newPriority = target.value as Priority
-  const now = new Date().toISOString()
-
-  try {
-    const updated = await api.updateTicket(ticket.value.id || ticket.value.TicketID, {
-      Priority: newPriority,
-      UpdatedAt: now,
-    })
-    ticket.value = updated
-
-    const sysComment = await api.addComment({
-      TicketID: ticket.value.TicketID,
-      CreateBy: auth.currentUser.id,
-      SystemMessage: true,
-      Message: `Priority changed to ${newPriority}.`,
-      creatAt: now,
-    })
-    comments.value.push(sysComment)
-    showToast('Priority updated', 'success')
-  } catch {
-    showToast('Failed to update priority', 'error')
-  }
-}
-
-async function handleStatusChange(event: Event) {
-  if (!ticket.value || !auth.currentUser) return
-  const target = event.target as HTMLSelectElement
-  const newStage = target.value as Stage
-  const now = new Date().toISOString()
-
-  try {
-    const updated = await api.updateTicket(ticket.value.id || ticket.value.TicketID, {
-      Stage: newStage,
-      UpdatedAt: now,
-    })
-    ticket.value = updated
-
-    const sysComment = await api.addComment({
-      TicketID: ticket.value.TicketID,
-      CreateBy: auth.currentUser.id,
-      SystemMessage: true,
-      Message: `Status changed to ${newStage}.`,
-      creatAt: now,
-    })
-    comments.value.push(sysComment)
-    showToast('Status updated', 'success')
-  } catch {
-    showToast('Failed to update status', 'error')
-  }
-}
-
-async function confirmCloseTicket() {
-  if (!ticket.value || !auth.currentUser) return
-  showCloseConfirm.value = false
-  const now = new Date().toISOString()
-
-  try {
-    const updated = await api.updateTicket(ticket.value.id || ticket.value.TicketID, {
-      Stage: 'Closed',
-      UpdatedAt: now,
-    })
-    ticket.value = updated
-
-    const sysComment = await api.addComment({
-      TicketID: ticket.value.TicketID,
-      CreateBy: auth.currentUser.id,
-      SystemMessage: true,
-      Message: `Ticket closed by ${auth.currentUser.username}.`,
-      creatAt: now,
-    })
-    comments.value.push(sysComment)
-    showToast('Ticket marked as Closed', 'success')
-  } catch {
-    showToast('Failed to close ticket', 'error')
-  }
-}
-
-async function handleAddComment() {
-  if (!ticket.value || !auth.currentUser || !newCommentText.value.trim()) return
-  isSubmittingComment.value = true
-  const now = new Date().toISOString()
-
-  try {
-    const newComment = await api.addComment({
-      TicketID: ticket.value.TicketID,
-      CreateBy: auth.currentUser.id,
-      SystemMessage: false,
-      Message: newCommentText.value.trim(),
-      creatAt: now,
-    })
-    comments.value.push(newComment)
-    await api.updateTicket(ticket.value.id || ticket.value.TicketID, { UpdatedAt: now })
-    ticket.value.UpdatedAt = now
-    newCommentText.value = ''
-    showToast('Comment posted', 'success')
-  } catch {
-    showToast('Failed to post comment', 'error')
-  } finally {
-    isSubmittingComment.value = false
-  }
-}
-
-function getCommentAuthor(id?: number | string) {
-  if (!id) return null
-  return users.value.find((u) => String(u.id) === String(id))
-}
-
-function getInitials(name?: string): string {
-  if (!name) return '?'
-  const clean = name.trim()
-  const parts = clean.split(/[\s_.-]+/).filter(Boolean)
-  if (parts.length >= 2 && parts[0] && parts[1]) {
-    return (parts[0][0]! + parts[1][0]!).toUpperCase()
-  }
-  return clean.slice(0, 2).toUpperCase()
-}
-
-async function handleConfirmDeleteComment() {
-  if (!commentToDelete.value) return
-  isDeletingComment.value = true
-  try {
-    const id = commentToDelete.value.id || commentToDelete.value.CommentID
-    if (id) {
-      await api.deleteComment(id)
-      comments.value = comments.value.filter((c) => (c.id || c.CommentID) !== id)
-      showToast('Comment deleted', 'success')
+      ticket.value = tData
+      comments.value = cData
+      categories.value = catData
+      users.value = uData
+  } 
+    catch {
+    errorMessage.value = 'Failed to load ticket or ticket not found.'
+  } 
+    finally {
+    isloading.value = false
     }
-  } catch {
-    showToast('Failed to delete comment', 'error')
-  } finally {
-    isDeletingComment.value = false
-    commentToDelete.value = null
+    }
+    onMounted(()=>{
+      loadingData();
+    })
+  function isStaff(u: User | null): boolean {
+  return u?.role === 'TECHNICIAN' || u?.role === 'ADMIN'
+}
+  function canPostComment(ticket: Ticket){
+    if (ticket.status === 'CLOSED' || ticket.status === 'CANCELLED'){
+      return false;
+    }
+    return true;
   }
+  async function handleAddComment() {
+    if(!ticket.value||!auth.currentUser||!newComment.value.trim()) return
+    const created = await addComment({
+      ticketId: Number(ticketId), 
+      authorId: auth.currentUser?.id,
+      content: newComment.value.trim(),
+    })
+    comments.value.push(created)
+    newComment.value = '';
+  }
+    async function handleTicketUpdate(patch: Partial<Ticket>) {
+  if (!ticket.value) return
+  const updated = await updateTicket(ticket.value.id, patch)
+  ticket.value = updated
 }
 
-function formatDateTime(iso: string) {
-  return new Date(iso).toLocaleString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
+  async function handleClaim() {
+  if (!auth.currentUser) return
+  await handleTicketUpdate({
+    assignedToId: auth.currentUser.id,
+    status: ticket.value?.status === 'OPEN' ? 'IN_PROGRESS' : ticket.value?.status,
   })
 }
 </script>
-
 <template>
   <div class="detail-page">
-    <div v-if="isLoading" class="state-card">
-      <div class="spinner"></div>
-      <p class="state-text">Loading ticket details...</p>
+    
+      <div v-if="isloading">Loading ticket...</div>
+
+     <div v-else-if="isForbidden">
+      <h2>403 — Access Denied</h2>
+      <button type="button" @click="router.push('/tickets')">Back</button>
     </div>
 
-    <div v-else-if="isForbidden" class="error-page">
-      <div class="error-icon">403</div>
-      <h2 class="error-title">Access Denied</h2>
-      <p class="error-desc">You do not have permission to view tickets submitted by other users.</p>
-      <button type="button" class="btn-primary" @click="router.push('/tickets')">
-        Back to My Tickets
-      </button>
+     <div v-else-if="errorMessage || !ticket">
+      <p>{{ errorMessage || 'Ticket not found.' }}</p>
+      <button type="button" @click="loadingData">Retry</button>
     </div>
 
-    <div v-else-if="errorMessage || !ticket" class="error-page">
-      <div class="error-icon">404</div>
-      <h2 class="error-title">Ticket Not Found</h2>
-      <p class="error-desc">{{ errorMessage || 'The requested ticket could not be found.' }}</p>
-      <button type="button" class="btn-primary" @click="fetchTicketData">Retry</button>
+    <div v-else class="detail-layout">
+      <!-- Left: Ticket Info & Comments -->
+       
+      <div class="main-col"> <!-- main col -->
+        <button type="button" @click="router.back()">← Back</button>
+
+        <div class="card">
+          <h1>#{{ ticket.id }} — {{ ticket.title }}</h1>
+          <p>By {{ getUserName(users, ticket.authorId) }} · {{ getCategoryName(categories, ticket.categoryId) }}</p>
+          <p>{{ ticket.description || 'No description provided.' }}</p>
+        </div>
+        
+        <div class="card">
+          <h3>Discussion</h3>
+          <div v-if="comments.length === 0">No comments yet.</div>
+          <div v-for="c in comments" :key="c.id" class="comment">
+            <strong v-if="!c.isSystem">{{ getUserName(users, c.authorId) }}:</strong>
+            <span>{{ c.content }}</span>
+          </div>
+
+          <div v-if="canPostComment(ticket)">
+            <textarea v-model="newComment" placeholder="Write a comment..."></textarea>
+            <button type="button" @click="handleAddComment">Post Comment</button>
+          </div>
+          <div v-else>Commenting is disabled for this ticket.</div>
+        </div>
+
+      </div> 
+      <!-- main col -->
+
+      <!-- Right: Staff Actions -->
+      <aside v-if="auth.isStaff" class="sidebar card">
+        <h3>Staff Actions</h3>
+        <button v-if="!ticket.assignedToId" type="button" @click="handleClaim">
+          Claim Ticket
+        </button>
+
+        <label>Status</label>
+        <select :value="ticket.status" @change="handleTicketUpdate({ status: ($event.target as HTMLSelectElement).value as any })">
+          <option value="OPEN">OPEN</option>
+          <option value="IN_PROGRESS">IN_PROGRESS</option>
+          <option value="RESOLVED">RESOLVED</option>
+          <option value="CLOSED">CLOSED</option>
+          <option value="CANCELLED">CANCELLED</option>
+        </select>
+
+        <label>Priority</label>
+        <select :value="ticket.priority" @change="handleTicketUpdate({ priority: ($event.target as HTMLSelectElement).value as any })">
+          <option value="LOW">LOW</option>
+          <option value="MEDIUM">MEDIUM</option>
+          <option value="HIGH">HIGH</option>
+        </select>
+
+        <label>Category</label>
+        <select :value="ticket.categoryId" @change="handleTicketUpdate({ categoryId: Number(($event.target as HTMLSelectElement).value) })">
+          <option v-for="cat in categories" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
+        </select>
+      </aside>
     </div>
 
-    <div v-else class="detail-container">
-      <div class="detail-main">
-        <button type="button" class="btn-back" @click="router.back()">&larr; Back</button>
-
-        <div v-if="isOtherTech" class="view-only-banner">
-          This ticket is claimed by <strong>{{ assignee?.username }}</strong>. You are in view-only mode.
-        </div>
-
-        <div class="ticket-header-card">
-          <div class="header-top">
-            <span class="ticket-id-tag">#{{ ticket.TicketID }}</span>
-            <div class="header-badges">
-              <PriorityBadge :priority="ticket.Priority" />
-              <StatusBadge :Stage="ticket.Stage" />
-            </div>
-          </div>
-
-          <h1 class="ticket-title">{{ ticket.Name }}</h1>
-
-          <div class="header-meta">
-            <span>Opened by <strong>{{ author?.username || `User #${ticket.CreateBy}` }}</strong></span>
-            <span>&middot;</span>
-            <span>{{ formatDateTime(ticket.CreateAt) }}</span>
-            <span>&middot;</span>
-            <span>Category: <strong>{{ category?.name || 'General' }}</strong></span>
-          </div>
-
-          <div class="ticket-desc-box">
-            <h3 class="desc-heading">Description</h3>
-            <p v-if="ticket.Description" class="desc-content">{{ ticket.Description }}</p>
-            <p v-else class="desc-empty">No additional description provided.</p>
-          </div>
-        </div>
-
-        <div class="timeline-card">
-          <h2 class="timeline-title">Discussion Timeline</h2>
-
-          <div v-if="comments.length === 0" class="no-comments">
-            No comments or activity yet.
-          </div>
-
-          <div v-else class="comments-list">
-            <template v-for="cmt in comments" :key="cmt.CommentID || cmt.id">
-              <div v-if="cmt.SystemMessage" class="system-event">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <circle cx="12" cy="12" r="9" />
-                  <path d="M12 8v4l2.5 2.5" stroke-linecap="round" />
-                </svg>
-                <span>{{ cmt.Message }}</span>
-                <span class="system-time">&middot; {{ formatDateTime(cmt.creatAt) }}</span>
-              </div>
-
-              <div v-else class="comment-item">
-                <div class="avatar">{{ getInitials(getCommentAuthor(cmt.CreateBy)?.username) }}</div>
-                <div class="comment-body">
-                  <div class="comment-header">
-                    <div class="comment-author-meta">
-                      <span class="comment-author">{{ getCommentAuthor(cmt.CreateBy)?.username || 'User' }}</span>
-                      <RoleBadge v-if="getCommentAuthor(cmt.CreateBy)?.role" :role="getCommentAuthor(cmt.CreateBy)!.role" />
-                      <span class="comment-time">{{ formatDateTime(cmt.creatAt) }}</span>
-                    </div>
-                    <button
-                      v-if="isAdmin"
-                      type="button"
-                      class="btn-icon"
-                      title="Delete comment"
-                      @click="commentToDelete = cmt"
-                    >
-                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6h14z" stroke-linecap="round" stroke-linejoin="round" />
-                      </svg>
-                    </button>
-                  </div>
-                  <div class="comment-text">{{ cmt.Message }}</div>
-                </div>
-              </div>
-            </template>
-          </div>
-
-          <div v-if="canPostComment" class="comment-box">
-            <textarea
-              v-model="newCommentText"
-              rows="3"
-              placeholder="Write a comment..."
-              class="comment-textarea"
-            ></textarea>
-            <div class="comment-actions">
-              <button
-                type="button"
-                class="btn-post-comment"
-                :disabled="!newCommentText.trim() || isSubmittingComment"
-                @click="handleAddComment"
-              >
-                {{ isSubmittingComment ? 'Posting...' : 'Post comment' }}
-              </button>
-            </div>
-          </div>
-          <div v-else class="locked-banner">
-            Commenting is disabled for this ticket.
-          </div>
-        </div>
-      </div>
-
-      <div class="detail-sidebar">
-        <div class="sidebar-card">
-          <h3 class="sidebar-title">Ticket Information</h3>
-
-          <div class="info-row">
-            <span class="info-label">Status</span>
-            <StatusBadge :Stage="ticket.Stage" />
-          </div>
-
-          <div class="info-row">
-            <span class="info-label">Priority</span>
-            <PriorityBadge :priority="ticket.Priority" />
-          </div>
-
-          <div class="info-row">
-            <span class="info-label">Category</span>
-            <span class="info-val">{{ category?.name || 'General' }}</span>
-          </div>
-
-          <div class="info-row">
-            <span class="info-label">Assigned To</span>
-            <span v-if="assignee" class="info-val font-semibold">{{ assignee.username }}</span>
-            <span v-else class="info-val italic text-muted">Unassigned</span>
-          </div>
-
-          <div class="info-row">
-            <span class="info-label">Created</span>
-            <span class="info-val">{{ formatDateTime(ticket.CreateAt) }}</span>
-          </div>
-
-          <div class="info-row">
-            <span class="info-label">Updated</span>
-            <span class="info-val">{{ formatDateTime(ticket.UpdatedAt) }}</span>
-          </div>
-        </div>
-
-        <div v-if="canStaffAct" class="sidebar-card staff-card">
-          <h3 class="sidebar-title">Staff Actions</h3>
-
-          <div v-if="!ticket.Assignto && isTech" class="action-item">
-            <button type="button" class="btn-claim" @click="handleClaim">
-              Claim this ticket
-            </button>
-          </div>
-
-          <div v-if="isAdmin" class="action-item">
-            <label class="action-label">Assignee</label>
-            <select :value="ticket.Assignto || ''" class="action-select" @change="handleAssigneeChange">
-              <option value="">Unassigned</option>
-              <option v-for="t in techUsers" :key="t.id" :value="t.id">
-                {{ t.username }} ({{ t.role }})
-              </option>
-            </select>
-          </div>
-
-          <div class="action-item">
-            <label class="action-label">Category</label>
-            <select :value="ticket.CategoryID" class="action-select" @change="handleCategoryChange">
-              <option v-for="c in categories" :key="c.CategroyID" :value="c.CategroyID">
-                {{ c.name }}
-              </option>
-            </select>
-          </div>
-
-          <div class="action-item">
-            <label class="action-label">Priority</label>
-            <select :value="ticket.Priority" class="action-select" @change="handlePriorityChange">
-              <option value="Low">Low</option>
-              <option value="Medium">Medium</option>
-              <option value="High">High</option>
-            </select>
-          </div>
-
-          <div class="action-item">
-            <label class="action-label">Status</label>
-            <select :value="ticket.Stage" class="action-select" @change="handleStatusChange">
-              <option value="Opened">Opened</option>
-              <option value="In Progress">In Progress</option>
-              <option value="Resolved">Resolved</option>
-              <option value="Closed">Closed</option>
-              <option value="Cancelled">Cancelled</option>
-            </select>
-          </div>
-
-          <div v-if="ticket.Stage !== 'Closed' && ticket.Stage !== 'Cancelled'" class="action-item mt-4">
-            <button type="button" class="btn-close-ticket" @click="showCloseConfirm = true">
-              Close Ticket
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <ConfirmModal
-      :open="showCloseConfirm"
-      title="Close Ticket"
-      message="Are you sure you want to close this ticket? This indicates the issue has reached its final resolved state."
-      confirm-text="Yes, Close Ticket"
-      confirm-type="danger"
-      @confirm="confirmCloseTicket"
-      @cancel="showCloseConfirm = false"
-    />
-
-    <ConfirmModal
-      :open="Boolean(commentToDelete)"
-      title="Delete Comment"
-      message="Are you sure you want to permanently delete this comment?"
-      confirm-text="Delete"
-      confirm-type="danger"
-      @confirm="handleConfirmDeleteComment"
-      @cancel="commentToDelete = null"
-    />
   </div>
 </template>
 
