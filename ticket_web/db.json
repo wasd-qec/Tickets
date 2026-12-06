@@ -35,6 +35,12 @@
       "password": "sacxcas",
       "role": "CLIENT",
       "id": "z9XAnMReGYU"
+    },
+    {
+      "username": "asd",
+      "password": "dfaadasd",
+      "role": "CLIENT",
+      "id": "1kROmlRxSX8"
     }
   ],
   "categories": [
@@ -152,6 +158,18 @@
       "isSystem": true,
       "content": "Status changed to RESOLVED. License provisioned via enterprise portal.",
       "createdAt": "2026-03-19T16:45:00Z"
+    },
+    {
+      "ticketId": 1,
+      "authorId": "1",
+      "content": "hi",
+      "id": "cIrXShRqg1Q"
+    },
+    {
+      "ticketId": 1,
+      "authorId": "1",
+      "content": "hello",
+      "id": "1nO_6M55ACA"
     }
   ],
   "$schema": "./node_modules/json-server/schema.json"
