@@ -1,4 +1,3 @@
-9
 
 # Typing Route Meta in Vue Router with TypeScript
 
