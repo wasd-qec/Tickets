@@ -7,6 +7,7 @@
   import PriorityBadge from '@/components/PriorityBadge.vue'
   import { useAuthStore } from '@/stores/auth'
   import type { Category } from '@/Data/Categories'
+  import { getCategoryName } from '@/utils/lookups'
   //My ticket need to verify who it is
   //Then it shows only the specific person
   //Each ticket should have a card, with badges
@@ -40,10 +41,6 @@ const myTickets = computed(() => {
   }
   return ownTickets
 })  
-  function getCategoryName(catId: number): string {
-  const found = categories.value.find((c) => c.id === catId)
-  return found ? found.name : 'General'
-}
   async function loadData(){
     isloading.value= true;
     errorMessage.value=''
@@ -91,7 +88,7 @@ const myTickets = computed(() => {
         @click="router.push(`/tickets/${t.id}`)"
       >
       <div>#{{ t.id }} — {{ t.title }}</div>
-      <div>{{ getCategoryName(t.categoryId) }}</div>
+      <div>{{ getCategoryName(categories, t.categoryId) }}</div>
       <StatusBadge :status="t.status" />
       <PriorityBadge :priority="t.priority" />
       </div>

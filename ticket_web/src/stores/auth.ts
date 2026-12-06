@@ -6,7 +6,9 @@ import { getUsers } from '@/services/api'
 export const useAuthStore = defineStore('auth', () => {
   // 1. State: current user reference
   const currentUser = ref<User | null>(null)
-
+  const isStaff = computed(
+    () => currentUser.value?.role === 'TECHNICIAN' || currentUser.value?.role === 'ADMIN',
+  )
   // 2. Computed: login status & landing destination based on role
   const isLoggedIn = computed(() => currentUser.value !== null)
   const homeRoute = computed(() => {
@@ -42,6 +44,7 @@ export const useAuthStore = defineStore('auth', () => {
     currentUser,
     isLoggedIn,
     homeRoute,
+    isStaff,
     setUser,
     clearUser,
     login,

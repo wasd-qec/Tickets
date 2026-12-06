@@ -6,6 +6,7 @@
   import {ref, computed, onMounted} from 'vue';
   import {useRouter, useRoute} from 'vue-router';
   import { useAuthStore } from '@/stores/auth';
+  import { getCategoryName, getUserName } from '@/utils/lookups';
   import { getTicketById, getCommentsByTicket, getCategories, getUsers, addComment, getUserById, updateTicket} from '@/services/api'
 
   const route = useRoute();
@@ -71,11 +72,7 @@
     comments.value.push(created)
     newComment.value = '';
   }
-  function getUserName(id?: number): string {
-  if (!id) return 'Unknown'
-  return users.value.find((u) => Number(u.id) === Number(id))?.username ?? `User #${id}`
-}
-  async function handleTicketUpdate(patch: Partial<Ticket>) {
+    async function handleTicketUpdate(patch: Partial<Ticket>) {
   if (!ticket.value) return
   const updated = await updateTicket(ticket.value.id, patch)
   ticket.value = updated
@@ -112,7 +109,7 @@
 
         <div class="card">
           <h1>#{{ ticket.id }} — {{ ticket.title }}</h1>
-          <p>By {{ getUserName(ticket.authorId) }} · Category #{{ ticket.categoryId }}</p>
+          <p>By {{ getUserName(users, ticket.authorId) }} · {{ getCategoryName(categories, ticket.categoryId) }}</p>
           <p>{{ ticket.description || 'No description provided.' }}</p>
         </div>
         
@@ -120,7 +117,7 @@
           <h3>Discussion</h3>
           <div v-if="comments.length === 0">No comments yet.</div>
           <div v-for="c in comments" :key="c.id" class="comment">
-            <strong v-if="!c.isSystem">{{ getUserName(c.authorId) }}:</strong>
+            <strong v-if="!c.isSystem">{{ getUserName(users, c.authorId) }}:</strong>
             <span>{{ c.content }}</span>
           </div>
 
@@ -135,7 +132,7 @@
       <!-- main col -->
 
       <!-- Right: Staff Actions -->
-      <aside v-if="isStaff(auth.currentUser)" class="sidebar card">
+      <aside v-if="auth.isStaff" class="sidebar card">
         <h3>Staff Actions</h3>
         <button v-if="!ticket.assignedToId" type="button" @click="handleClaim">
           Claim Ticket
