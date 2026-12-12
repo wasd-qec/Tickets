@@ -16,7 +16,7 @@ const errorMessage = ref('')
 
 const isModalOpen = ref(false)
 const modalMode = ref<'create' | 'edit'>('create')
-const editingId = ref<number | null>(null)
+const editingId = ref<number | string | null>(null)
 const formUsername = ref('')
 const formPassword = ref('')
 const formRole = ref<Role>('CLIENT')
@@ -42,7 +42,7 @@ onMounted(() => {
 })
 
 function isSelf(user: User): boolean {
-  return auth.currentUser !== null && Number(user.id) === Number(auth.currentUser.id)
+  return auth.currentUser !== null && String(user.id) === String(auth.currentUser.id)
 }
 
 function openCreateModal() {
@@ -88,7 +88,7 @@ async function handleSave() {
   const duplicate = users.value.some(
     (u) =>
       u.username.toLowerCase() === trimmedUsername.toLowerCase() &&
-      Number(u.id) !== Number(editingId.value),
+      String(u.id) !== String(editingId.value),
   )
   if (duplicate) {
     formError.value = 'A user with this username already exists.'
@@ -111,11 +111,11 @@ async function handleSave() {
         username: trimmedUsername,
         role: formRole.value,
       })
-      const idx = users.value.findIndex((u) => Number(u.id) === Number(editingId.value))
+      const idx = users.value.findIndex((u) => String(u.id) === String(editingId.value))
       if (idx !== -1) {
         users.value[idx] = updated
       }
-      if (auth.currentUser && Number(auth.currentUser.id) === Number(editingId.value)) {
+      if (auth.currentUser && String(auth.currentUser.id) === String(editingId.value)) {
         auth.setUser(updated)
       }
       showToast('User updated', 'success')
@@ -144,7 +144,7 @@ async function handleDelete() {
 
   try {
     await deleteUser(target.id)
-    users.value = users.value.filter((u) => Number(u.id) !== Number(target.id))
+    users.value = users.value.filter((u) => String(u.id) !== String(target.id))
     showToast('User deleted', 'success')
   } catch {
     showToast('Failed to delete user', 'error')

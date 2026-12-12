@@ -3,9 +3,20 @@ import { defineStore } from 'pinia'
 import type { User } from '@/Data/User'
 import { getUsers } from '@/services/api'
 
+const STORAGE_KEY = 'helpdesk_user'
+
+function loadStoredUser(): User | null {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    return raw ? (JSON.parse(raw) as User) : null
+  } catch {
+    return null
+  }
+}
+
 export const useAuthStore = defineStore('auth', () => {
   // 1. State: current user reference
-  const currentUser = ref<User | null>(null)
+  const currentUser = ref<User | null>(loadStoredUser())
   const isStaff = computed(
     () => currentUser.value?.role === 'TECHNICIAN' || currentUser.value?.role === 'ADMIN',
   )
@@ -34,10 +45,12 @@ export const useAuthStore = defineStore('auth', () => {
   // 3. Actions: mutate state
   function setUser(user: User) {
     currentUser.value = user
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(user))
   }
 
   function clearUser() {
     currentUser.value = null
+    localStorage.removeItem(STORAGE_KEY)
   }
 
   return {

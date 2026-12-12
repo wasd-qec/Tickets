@@ -21,7 +21,7 @@ const errorMessage = ref('')
 
 const isModalOpen = ref(false)
 const modalMode = ref<'create' | 'edit'>('create')
-const editingId = ref<number | null>(null)
+const editingId = ref<number | string | null>(null)
 const formName = ref('')
 const formDescription = ref('')
 const formError = ref('')
@@ -49,7 +49,7 @@ onMounted(() => {
 
 function getUsageCount(cat: Category): number {
   if (cat._count?.tickets !== undefined) return cat._count.tickets
-  return tickets.value.filter((t) => Number(t.categoryId) === Number(cat.id)).length
+  return tickets.value.filter((t) => String(t.categoryId) === String(cat.id)).length
 }
 
 function openCreateModal() {
@@ -89,7 +89,7 @@ async function handleSave() {
   const duplicate = categories.value.some(
     (c) =>
       c.name.toLowerCase() === trimmedName.toLowerCase() &&
-      Number(c.id) !== Number(editingId.value),
+      String(c.id) !== String(editingId.value),
   )
   if (duplicate) {
     formError.value = 'A category with this name already exists.'
@@ -111,7 +111,7 @@ async function handleSave() {
         name: trimmedName,
         description: trimmedDesc || undefined,
       })
-      const idx = categories.value.findIndex((c) => Number(c.id) === Number(editingId.value))
+      const idx = categories.value.findIndex((c) => String(c.id) === String(editingId.value))
       if (idx !== -1) {
         categories.value[idx] = updated
       }
@@ -142,7 +142,7 @@ async function handleDelete() {
 
   try {
     await deleteCategory(target.id)
-    categories.value = categories.value.filter((c) => Number(c.id) !== Number(target.id))
+    categories.value = categories.value.filter((c) => String(c.id) !== String(target.id))
     showToast('Category deleted', 'success')
   } catch {
     showToast('Failed to delete category', 'error')
