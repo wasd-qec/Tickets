@@ -29,12 +29,6 @@
       "username": "admin",
       "password": "123",
       "role": "ADMIN"
-    },
-    {
-      "username": "saddcs",
-      "password": "sacxcas",
-      "role": "CLIENT",
-      "id": "z9XAnMReGYU"
     }
   ],
   "categories": [

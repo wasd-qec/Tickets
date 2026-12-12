@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, onMounted } from 'vue'
+import { getUsers, createUser, updateUser, deleteUser } from '@/services/api'
+import type { Role, User } from '@/Data/User'
 import { useAuthStore } from '@/stores/auth'
 import { useToast } from '@/composables/useToast'
-import { api } from '@/services/api'
-import type { Role, User } from '@/Data/User'
 import RoleBadge from '@/components/RoleBadge.vue'
 import ConfirmModal from '@/components/ConfirmModal.vue'
 
@@ -16,35 +16,40 @@ const errorMessage = ref('')
 
 const isModalOpen = ref(false)
 const modalMode = ref<'create' | 'edit'>('create')
-const editingUserId = ref<number | null>(null)
+const editingId = ref<number | null>(null)
 const formUsername = ref('')
+const formPassword = ref('')
 const formRole = ref<Role>('CLIENT')
 const formError = ref('')
 const isSaving = ref(false)
 
-const showDeleteConfirm = ref(false)
 const deletingUser = ref<User | null>(null)
 
-async function fetchUsers() {
+async function loadUsers() {
   isLoading.value = true
   errorMessage.value = ''
   try {
-    users.value = await api.getUsers()
+    users.value = await getUsers()
   } catch {
-    errorMessage.value = 'Failed to load users. Please ensure mock API server is running.'
+    errorMessage.value = 'Failed to load users. Is the server running?'
   } finally {
     isLoading.value = false
   }
 }
 
 onMounted(() => {
-  fetchUsers()
+  loadUsers()
 })
+
+function isSelf(user: User): boolean {
+  return auth.currentUser !== null && Number(user.id) === Number(auth.currentUser.id)
+}
 
 function openCreateModal() {
   modalMode.value = 'create'
-  editingUserId.value = null
+  editingId.value = null
   formUsername.value = ''
+  formPassword.value = ''
   formRole.value = 'CLIENT'
   formError.value = ''
   isModalOpen.value = true
@@ -52,8 +57,9 @@ function openCreateModal() {
 
 function openEditModal(user: User) {
   modalMode.value = 'edit'
-  editingUserId.value = user.id
+  editingId.value = user.id
   formUsername.value = user.username
+  formPassword.value = ''
   formRole.value = user.role
   formError.value = ''
   isModalOpen.value = true
@@ -62,20 +68,27 @@ function openEditModal(user: User) {
 function closeModal() {
   isModalOpen.value = false
   formUsername.value = ''
+  formPassword.value = ''
   formError.value = ''
 }
 
-async function handleSaveUser() {
-  const trimmed = formUsername.value.trim()
-  if (trimmed.length < 3 || !/^[a-zA-Z0-9_]+$/.test(trimmed)) {
-    formError.value = 'Username must be alphanumeric and at least 3 characters.'
+async function handleSave() {
+  const trimmedUsername = formUsername.value.trim()
+
+  if (trimmedUsername.length < 3 || !/^[a-zA-Z0-9_]+$/.test(trimmedUsername)) {
+    formError.value = 'Username must be alphanumeric/underscore and at least 3 characters.'
+    return
+  }
+
+  if (modalMode.value === 'create' && formPassword.value.length < 6) {
+    formError.value = 'Password must be at least 6 characters.'
     return
   }
 
   const duplicate = users.value.some(
     (u) =>
-      u.username.toLowerCase() === trimmed.toLowerCase() &&
-      u.id !== editingUserId.value,
+      u.username.toLowerCase() === trimmedUsername.toLowerCase() &&
+      Number(u.id) !== Number(editingId.value),
   )
   if (duplicate) {
     formError.value = 'A user with this username already exists.'
@@ -83,60 +96,58 @@ async function handleSaveUser() {
   }
 
   isSaving.value = true
+  formError.value = ''
   try {
     if (modalMode.value === 'create') {
-      const newUser = await api.createUser({
-        username: trimmed,
+      const created = await createUser({
+        username: trimmedUsername,
+        password: formPassword.value,
         role: formRole.value,
       })
-      users.value.push(newUser)
+      users.value.push(created)
       showToast('User created', 'success')
-    } else if (modalMode.value === 'edit' && editingUserId.value !== null) {
-      const targetUser = users.value.find((u) => u.id === editingUserId.value)
-      if (targetUser) {
-        await api.updateUser(targetUser.id, {
-          username: trimmed,
-          role: formRole.value,
-        })
-        targetUser.username = trimmed
-        targetUser.role = formRole.value
-
-        if (auth.currentUser?.id === targetUser.id) {
-          auth.setUser({ ...auth.currentUser, username: trimmed, role: formRole.value })
-        }
-        showToast('User updated', 'success')
+    } else if (editingId.value !== null) {
+      const updated = await updateUser(editingId.value, {
+        username: trimmedUsername,
+        role: formRole.value,
+      })
+      const idx = users.value.findIndex((u) => Number(u.id) === Number(editingId.value))
+      if (idx !== -1) {
+        users.value[idx] = updated
       }
+      if (auth.currentUser && Number(auth.currentUser.id) === Number(editingId.value)) {
+        auth.setUser(updated)
+      }
+      showToast('User updated', 'success')
     }
     closeModal()
   } catch {
+    formError.value = 'Failed to save user.'
     showToast('Failed to save user', 'error')
   } finally {
     isSaving.value = false
   }
 }
 
-function confirmDelete(user: User) {
-  if (user.id === auth.currentUser?.id) {
-    showToast('Cannot delete your own account while logged in.', 'error')
+function requestDelete(user: User) {
+  if (isSelf(user)) {
+    showToast('You cannot delete your own account.', 'error')
     return
   }
   deletingUser.value = user
-  showDeleteConfirm.value = true
 }
 
 async function handleDelete() {
   if (!deletingUser.value) return
-  const user = deletingUser.value
-  showDeleteConfirm.value = false
+  const target = deletingUser.value
+  deletingUser.value = null
 
   try {
-    await api.deleteUser(user.id)
-    users.value = users.value.filter((u) => u.id !== user.id)
+    await deleteUser(target.id)
+    users.value = users.value.filter((u) => Number(u.id) !== Number(target.id))
     showToast('User deleted', 'success')
   } catch {
     showToast('Failed to delete user', 'error')
-  } finally {
-    deletingUser.value = null
   }
 }
 </script>
@@ -145,37 +156,32 @@ async function handleDelete() {
   <div class="users-page">
     <div class="page-header">
       <div>
-        <h1 class="page-title">Users Management</h1>
-        <p class="page-subtitle">Manage accounts, credentials, and access roles</p>
+        <h2>Users</h2>
+        <p class="page-subtitle">Manage user accounts and roles</p>
       </div>
-
-      <button type="button" class="btn-create" @click="openCreateModal">
+      <button type="button" class="btn-primary" @click="openCreateModal">
         + Add User
       </button>
     </div>
 
-    <div v-if="isLoading" class="state-card">
-      <div class="spinner"></div>
-      <p class="state-text">Loading users...</p>
+    <div v-if="isLoading" class="state-box">Loading users...</div>
+
+    <div v-else-if="errorMessage" class="state-box error-box">
+      <p>{{ errorMessage }}</p>
+      <button type="button" class="btn-primary" @click="loadUsers">Retry</button>
     </div>
 
-    <div v-else-if="errorMessage" class="state-card error-card">
-      <p class="error-text">{{ errorMessage }}</p>
-      <button type="button" class="btn-primary" @click="fetchUsers">Retry</button>
-    </div>
-
-    <div v-else-if="users.length === 0" class="empty-card">
-      <p class="empty-title">No users found</p>
-      <p class="empty-subtitle">Add users to grant access to the ticketing system.</p>
+    <div v-else-if="users.length === 0" class="state-box">
+      <p>No users found.</p>
       <button type="button" class="btn-primary" @click="openCreateModal">Add User</button>
     </div>
 
     <div v-else class="table-card">
-      <table class="data-table">
+      <table>
         <thead>
           <tr>
             <th class="col-id">ID</th>
-            <th class="col-user">Username</th>
+            <th>Username</th>
             <th class="col-role">Role</th>
             <th class="col-actions">Actions</th>
           </tr>
@@ -183,21 +189,20 @@ async function handleDelete() {
         <tbody>
           <tr v-for="user in users" :key="user.id">
             <td class="col-id">#{{ user.id }}</td>
-            <td class="col-user">
-              <span class="font-semibold">{{ user.username }}</span>
-              <span v-if="user.id === auth.currentUser?.id" class="self-tag">(You)</span>
+            <td class="user-name-cell">
+              <span class="user-name">{{ user.username }}</span>
+              <span v-if="isSelf(user)" class="self-tag">(You)</span>
             </td>
             <td class="col-role">
               <RoleBadge :role="user.role" />
             </td>
             <td class="col-actions">
-              <button type="button" class="btn-action edit" @click="openEditModal(user)">Edit</button>
+              <button type="button" class="btn-link edit" @click="openEditModal(user)">Edit</button>
               <button
                 type="button"
-                class="btn-action delete"
-                :disabled="user.id === auth.currentUser?.id"
-                :title="user.id === auth.currentUser?.id ? 'Cannot delete your own account' : 'Delete user'"
-                @click="confirmDelete(user)"
+                class="btn-link delete"
+                :disabled="isSelf(user)"
+                @click="requestDelete(user)"
               >
                 Delete
               </button>
@@ -207,37 +212,47 @@ async function handleDelete() {
       </table>
     </div>
 
-    <div v-if="isModalOpen" class="modal-backdrop">
+    <div v-if="isModalOpen" class="modal-backdrop" @click.self="closeModal">
       <div class="modal-card">
-        <h3 class="modal-title">{{ modalMode === 'create' ? 'Add New User' : 'Edit User' }}</h3>
-
-        <form @submit.prevent="handleSaveUser">
+        <h3>{{ modalMode === 'create' ? 'Add User' : 'Edit User' }}</h3>
+        <form class="modal-form" @submit.prevent="handleSave">
           <div class="form-group">
-            <label for="u-name">Username</label>
+            <label for="user-name">Username</label>
             <input
-              id="u-name"
+              id="user-name"
               v-model="formUsername"
               type="text"
               placeholder="e.g. john_doe"
               required
-              autofocus
             />
-            <span v-if="formError" class="field-error">{{ formError }}</span>
           </div>
 
-          <div class="form-group mt-3">
-            <label for="u-role">Role</label>
-            <select id="u-role" v-model="formRole" class="form-select">
+          <div v-if="modalMode === 'create'" class="form-group">
+            <label for="user-password">Password</label>
+            <input
+              id="user-password"
+              v-model="formPassword"
+              type="password"
+              placeholder="Minimum 6 characters"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="user-role">Role</label>
+            <select id="user-role" v-model="formRole">
               <option value="CLIENT">CLIENT</option>
               <option value="TECHNICIAN">TECHNICIAN</option>
               <option value="ADMIN">ADMIN</option>
             </select>
           </div>
 
+          <div v-if="formError" class="form-error">{{ formError }}</div>
+
           <div class="modal-actions">
             <button type="button" class="btn-secondary" @click="closeModal">Cancel</button>
             <button type="submit" class="btn-primary" :disabled="isSaving">
-              {{ isSaving ? 'Saving...' : 'Save User' }}
+              {{ isSaving ? 'Saving...' : 'Save' }}
             </button>
           </div>
         </form>
@@ -245,19 +260,20 @@ async function handleDelete() {
     </div>
 
     <ConfirmModal
-      :open="showDeleteConfirm"
+      :open="Boolean(deletingUser)"
       title="Delete User"
-      :message="`Are you sure you want to delete user '${deletingUser?.username}'?`"
-      confirm-text="Yes, Delete"
-      confirm-type="danger"
+      :message="`Are you sure you want to delete user '${deletingUser?.username ?? ''}'?`"
+      confirm-label="Delete"
+      :danger="true"
       @confirm="handleDelete"
-      @cancel="showDeleteConfirm = false"
+      @cancel="deletingUser = null"
     />
   </div>
 </template>
 
 <style scoped>
 .users-page {
+  padding: 1.5rem;
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
@@ -271,294 +287,240 @@ async function handleDelete() {
   gap: 1rem;
 }
 
-.page-title {
-  font-size: 1.5rem;
-  font-weight: 700;
-  color: #0f172a;
+.page-header h2 {
   margin: 0;
+  font-size: var(--text-2xl);
+  color: var(--text);
 }
 
 .page-subtitle {
-  color: #64748b;
-  font-size: 0.875rem;
-  margin: 0.25rem 0 0 0;
+  margin: 0.25rem 0 0;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
 }
 
-.btn-create {
-  background: #2563eb;
-  color: #ffffff;
-  border: none;
-  border-radius: 6px;
+.btn-primary {
   padding: 0.55rem 1rem;
-  font-size: 0.875rem;
+  border: none;
+  border-radius: var(--radius-sm);
+  background-color: var(--primary);
+  color: var(--surface);
+  font-size: var(--text-sm);
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.15s ease;
 }
 
-.btn-create:hover {
-  background: #1d4ed8;
+.btn-primary:hover:not(:disabled) {
+  background-color: var(--primary-hover);
 }
 
-.state-card {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 10px;
-  padding: 3rem 1.5rem;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 1rem;
+.btn-primary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
-.spinner {
-  width: 32px;
-  height: 32px;
-  border: 3px solid #e2e8f0;
-  border-top-color: #2563eb;
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
+.btn-secondary {
+  padding: 0.55rem 1rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background-color: var(--surface);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  cursor: pointer;
 }
 
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
+.btn-secondary:hover {
+  background-color: var(--bg);
 }
 
-.state-text {
-  color: #64748b;
-  font-size: 0.95rem;
-}
-
-.error-card {
-  border-color: #fecaca;
-  background: #fef2f2;
-}
-
-.error-text {
-  color: #b91c1c;
-  font-size: 0.95rem;
-}
-
-.empty-card {
-  background: #ffffff;
-  border: 1px dashed #cbd5e1;
-  border-radius: 10px;
-  padding: 3rem 1.5rem;
+.state-box {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 2.5rem 1.5rem;
   text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.5rem;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
 }
 
-.empty-title {
-  font-weight: 600;
-  color: #334155;
-  font-size: 1rem;
+.state-box p {
+  margin: 0 0 0.75rem;
 }
 
-.empty-subtitle {
-  color: #64748b;
-  font-size: 0.875rem;
-  margin-bottom: 0.75rem;
+.error-box {
+  background-color: var(--danger-bg);
+  border-color: var(--danger-border);
+  color: var(--danger-text);
 }
 
 .table-card {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 10px;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
   overflow: hidden;
 }
 
-.data-table {
+table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
   text-align: left;
 }
 
-.data-table th {
-  background: #f8fafc;
-  color: #475569;
+th {
+  background-color: var(--bg);
+  color: var(--text-subtle);
   font-weight: 600;
   padding: 0.75rem 1rem;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--border);
 }
 
-.data-table td {
+td {
   padding: 0.85rem 1rem;
-  border-bottom: 1px solid #f1f5f9;
-  color: #1e293b;
+  border-bottom: 1px solid var(--surface-muted);
+  color: var(--text);
   vertical-align: middle;
 }
 
 .col-id {
-  width: 80px;
-  color: #64748b;
+  width: 72px;
+  color: var(--text-muted);
   font-weight: 600;
 }
 
-.col-user {
+.user-name-cell {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.45rem;
 }
 
-.font-semibold {
+.user-name {
   font-weight: 600;
+  color: var(--text);
 }
 
 .self-tag {
-  color: #2563eb;
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   font-weight: 600;
+  color: var(--primary);
 }
 
 .col-role {
-  width: 150px;
+  width: 140px;
 }
 
 .col-actions {
-  width: 160px;
+  width: 140px;
   text-align: right;
+  white-space: nowrap;
 }
 
-.btn-action {
+.btn-link {
   background: none;
   border: none;
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
   font-weight: 500;
   cursor: pointer;
-  padding: 0.3rem 0.5rem;
+  padding: 0.25rem 0.45rem;
 }
 
-.btn-action.edit {
-  color: #2563eb;
+.btn-link.edit {
+  color: var(--primary);
 }
 
-.btn-action.edit:hover {
+.btn-link.edit:hover {
   text-decoration: underline;
 }
 
-.btn-action.delete {
-  color: #dc2626;
+.btn-link.delete {
+  color: var(--danger);
 }
 
-.btn-action.delete:hover:not(:disabled) {
+.btn-link.delete:hover:not(:disabled) {
   text-decoration: underline;
 }
 
-.btn-action.delete:disabled {
-  color: #cbd5e1;
+.btn-link.delete:disabled {
+  color: var(--border-strong);
   cursor: not-allowed;
 }
 
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.45);
+  background-color: var(--backdrop);
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 50;
   padding: 1rem;
+  z-index: 1000;
 }
 
 .modal-card {
-  background: #ffffff;
-  border-radius: 12px;
+  background-color: var(--surface);
+  border-radius: var(--radius-lg);
   width: 100%;
   max-width: 440px;
   padding: 1.5rem;
-  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+  box-shadow: var(--shadow-lg);
 }
 
-.modal-title {
-  font-size: 1.2rem;
-  font-weight: 700;
-  color: #0f172a;
-  margin: 0 0 1.25rem 0;
+.modal-card h3 {
+  margin: 0 0 1.25rem;
+  font-size: var(--text-lg);
+  color: var(--text);
+}
+
+.modal-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
 }
 
 .form-group {
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
-}
-
-.mt-3 {
-  margin-top: 0.85rem;
+  gap: 0.35rem;
 }
 
 .form-group label {
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
   font-weight: 600;
-  color: #334155;
+  color: var(--text-secondary);
 }
 
 .form-group input,
-.form-select {
-  padding: 0.6rem 0.85rem;
-  border: 1px solid #cbd5e1;
-  border-radius: 6px;
-  font-size: 0.9rem;
+.form-group select {
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  color: var(--text);
+  background-color: var(--surface);
   outline: none;
-  background: #ffffff;
 }
 
 .form-group input:focus,
-.form-select:focus {
-  border-color: #2563eb;
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+.form-group select:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px var(--primary-ring);
 }
 
-.field-error {
-  color: #dc2626;
-  font-size: 0.75rem;
+.form-error {
+  background-color: var(--danger-bg);
+  border: 1px solid var(--danger-border);
+  color: var(--danger-text);
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
 }
 
 .modal-actions {
   display: flex;
   justify-content: flex-end;
   gap: 0.75rem;
-  margin-top: 1.5rem;
-}
-
-.btn-secondary {
-  background: #ffffff;
-  border: 1px solid #cbd5e1;
-  color: #475569;
-  padding: 0.55rem 1rem;
-  border-radius: 6px;
-  font-size: 0.875rem;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.btn-secondary:hover {
-  background: #f8fafc;
-}
-
-.btn-primary {
-  background: #2563eb;
-  color: #ffffff;
-  border: none;
-  padding: 0.55rem 1.1rem;
-  border-radius: 6px;
-  font-size: 0.875rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.btn-primary:hover:not(:disabled) {
-  background: #1d4ed8;
-}
-
-.btn-primary:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
+  margin-top: 0.5rem;
 }
 </style>

@@ -34,6 +34,10 @@ export const getUsers = () => request<User[]>('/users')
 export const getUserById = (id: number | string) => request<User>(`/users/${id}`)
 export const createUser = (data: Partial<User> & { password?: string }) =>
   request<User>('/users', { method: 'POST', body: JSON.stringify(data) })
+export const updateUser = (id: number | string, data: Partial<User>) =>
+  request<User>(`/users/${id}`, { method: 'PATCH', body: JSON.stringify(data) })
+export const deleteUser = (id: number | string) =>
+  request<void>(`/users/${id}`, { method: 'DELETE' })
 
 // Category API
 export const getCategories = () => request<Category[]>('/categories')
