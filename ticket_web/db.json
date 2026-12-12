@@ -64,7 +64,7 @@
       "id": "1",
       "title": "Cannot connect to campus Wi-Fi",
       "description": "The connection drops constantly every 2 minutes while in the library.",
-      "status": "IN_PROGRESS",
+      "status": "CANCELLED",
       "priority": "HIGH",
       "categoryId": 1,
       "authorId": 1,

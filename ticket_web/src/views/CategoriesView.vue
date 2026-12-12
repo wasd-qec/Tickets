@@ -1,65 +1,71 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
-import { useToast } from '@/composables/useToast'
-import { api } from '@/services/api'
+import { ref, onMounted } from 'vue'
+import {
+  getCategories,
+  createCategory,
+  updateCategory,
+  deleteCategory,
+  getTickets,
+} from '@/services/api'
 import type { Category } from '@/Data/Categories'
-import type { Tickets } from '@/Data/Ticket'
+import type { Ticket } from '@/Data/Ticket'
+import { useToast } from '@/composables/useToast'
 import ConfirmModal from '@/components/ConfirmModal.vue'
 
 const { showToast } = useToast()
 
 const categories = ref<Category[]>([])
-const tickets = ref<Tickets[]>([])
+const tickets = ref<Ticket[]>([])
 const isLoading = ref(true)
 const errorMessage = ref('')
 
 const isModalOpen = ref(false)
 const modalMode = ref<'create' | 'edit'>('create')
-const editingCategoryId = ref<number | null>(null)
+const editingId = ref<number | null>(null)
 const formName = ref('')
+const formDescription = ref('')
 const formError = ref('')
 const isSaving = ref(false)
 
-const showDeleteConfirm = ref(false)
 const deletingCategory = ref<Category | null>(null)
 
-async function fetchData() {
+async function loadData() {
   isLoading.value = true
   errorMessage.value = ''
   try {
-    const [cData, tData] = await Promise.all([
-      api.getCategories(),
-      api.getTickets(),
-    ])
-    categories.value = cData
-    tickets.value = tData
+    const [cList, tList] = await Promise.all([getCategories(), getTickets()])
+    categories.value = cList
+    tickets.value = tList
   } catch {
-    errorMessage.value = 'Failed to load categories. Please ensure mock API server is running.'
+    errorMessage.value = 'Failed to load categories. Is the server running?'
   } finally {
     isLoading.value = false
   }
 }
 
 onMounted(() => {
-  fetchData()
+  loadData()
 })
 
-function getUsageCount(catId: number) {
-  return tickets.value.filter((t) => t.CategoryID === catId).length
+function getUsageCount(cat: Category): number {
+  if (cat._count?.tickets !== undefined) return cat._count.tickets
+  return tickets.value.filter((t) => Number(t.categoryId) === Number(cat.id)).length
 }
 
 function openCreateModal() {
   modalMode.value = 'create'
-  editingCategoryId.value = null
+  editingId.value = null
   formName.value = ''
+  formDescription.value = ''
   formError.value = ''
   isModalOpen.value = true
 }
 
 function openEditModal(cat: Category) {
   modalMode.value = 'edit'
-  editingCategoryId.value = cat.CategroyID
-  formName.value = String(cat.name)
+  editingId.value = cat.id
+  formName.value = cat.name
+  formDescription.value = cat.description ?? ''
   formError.value = ''
   isModalOpen.value = true
 }
@@ -67,20 +73,23 @@ function openEditModal(cat: Category) {
 function closeModal() {
   isModalOpen.value = false
   formName.value = ''
+  formDescription.value = ''
   formError.value = ''
 }
 
-async function handleSaveCategory() {
-  const trimmed = formName.value.trim()
-  if (!trimmed) {
-    formError.value = 'Category name cannot be empty.'
+async function handleSave() {
+  const trimmedName = formName.value.trim()
+  const trimmedDesc = formDescription.value.trim()
+
+  if (!trimmedName) {
+    formError.value = 'Category name is required.'
     return
   }
 
   const duplicate = categories.value.some(
     (c) =>
-      c.name.toLowerCase() === trimmed.toLowerCase() &&
-      c.CategroyID !== editingCategoryId.value,
+      c.name.toLowerCase() === trimmedName.toLowerCase() &&
+      Number(c.id) !== Number(editingId.value),
   )
   if (duplicate) {
     formError.value = 'A category with this name already exists.'
@@ -88,60 +97,55 @@ async function handleSaveCategory() {
   }
 
   isSaving.value = true
+  formError.value = ''
   try {
     if (modalMode.value === 'create') {
-      const nextId =
-        categories.value.length > 0
-          ? Math.max(...categories.value.map((c) => c.CategroyID)) + 1
-          : 1
-      const created = await api.createCategory({
-        CategroyID: nextId,
-        name: trimmed,
-        Description: '',
+      const created = await createCategory({
+        name: trimmedName,
+        description: trimmedDesc || undefined,
       })
       categories.value.push(created)
       showToast('Category created', 'success')
-    } else if (modalMode.value === 'edit' && editingCategoryId.value !== null) {
-      const targetCat = categories.value.find((c) => c.CategroyID === editingCategoryId.value)
-      if (targetCat) {
-        const targetId = targetCat.id || targetCat.CategroyID
-        await api.updateCategory(targetId as number, { name: trimmed })
-        targetCat.name = trimmed
-        showToast('Category updated', 'success')
+    } else if (editingId.value !== null) {
+      const updated = await updateCategory(editingId.value, {
+        name: trimmedName,
+        description: trimmedDesc || undefined,
+      })
+      const idx = categories.value.findIndex((c) => Number(c.id) === Number(editingId.value))
+      if (idx !== -1) {
+        categories.value[idx] = updated
       }
+      showToast('Category updated', 'success')
     }
     closeModal()
   } catch {
+    formError.value = 'Failed to save category.'
     showToast('Failed to save category', 'error')
   } finally {
     isSaving.value = false
   }
 }
 
-function confirmDelete(cat: Category) {
-  const usage = getUsageCount(cat.CategroyID)
-  if (usage > 0) {
-    showToast(`Cannot delete category: currently used by ${usage} ticket(s)`, 'error')
+function requestDelete(cat: Category) {
+  const count = getUsageCount(cat)
+  if (count > 0) {
+    showToast(`Cannot delete: used by ${count} ticket(s)`, 'error')
     return
   }
   deletingCategory.value = cat
-  showDeleteConfirm.value = true
 }
 
 async function handleDelete() {
   if (!deletingCategory.value) return
-  const cat = deletingCategory.value
-  showDeleteConfirm.value = false
+  const target = deletingCategory.value
+  deletingCategory.value = null
 
   try {
-    const targetId = cat.id || cat.CategroyID
-    await api.deleteCategory(targetId as number)
-    categories.value = categories.value.filter((c) => c.CategroyID !== cat.CategroyID)
+    await deleteCategory(target.id)
+    categories.value = categories.value.filter((c) => Number(c.id) !== Number(target.id))
     showToast('Category deleted', 'success')
   } catch {
     showToast('Failed to delete category', 'error')
-  } finally {
-    deletingCategory.value = null
   }
 }
 </script>
@@ -150,58 +154,52 @@ async function handleDelete() {
   <div class="categories-page">
     <div class="page-header">
       <div>
-        <h1 class="page-title">Categories Management</h1>
-        <p class="page-subtitle">Configure ticket issue categories</p>
+        <h2>Categories</h2>
+        <p class="page-subtitle">Manage support ticket categories</p>
       </div>
-
-      <button type="button" class="btn-create" @click="openCreateModal">
+      <button type="button" class="btn-primary" @click="openCreateModal">
         + Add Category
       </button>
     </div>
 
-    <div v-if="isLoading" class="state-card">
-      <div class="spinner"></div>
-      <p class="state-text">Loading categories...</p>
+    <div v-if="isLoading" class="state-box">Loading categories...</div>
+
+    <div v-else-if="errorMessage" class="state-box error-box">
+      <p>{{ errorMessage }}</p>
+      <button type="button" class="btn-primary" @click="loadData">Retry</button>
     </div>
 
-    <div v-else-if="errorMessage" class="state-card error-card">
-      <p class="error-text">{{ errorMessage }}</p>
-      <button type="button" class="btn-primary" @click="fetchData">Retry</button>
-    </div>
-
-    <div v-else-if="categories.length === 0" class="empty-card">
-      <p class="empty-title">No categories found</p>
-      <p class="empty-subtitle">Add your first category to help users organize their support tickets.</p>
+    <div v-else-if="categories.length === 0" class="state-box">
+      <p>No categories found.</p>
       <button type="button" class="btn-primary" @click="openCreateModal">Add Category</button>
     </div>
 
     <div v-else class="table-card">
-      <table class="data-table">
+      <table>
         <thead>
           <tr>
             <th class="col-id">ID</th>
-            <th class="col-name">Name</th>
-            <th class="col-usage">Tickets Using</th>
+            <th>Name</th>
+            <th>Description</th>
+            <th class="col-usage">Tickets</th>
             <th class="col-actions">Actions</th>
           </tr>
         </thead>
         <tbody>
-          <tr v-for="cat in categories" :key="cat.CategroyID">
-            <td class="col-id">#{{ cat.CategroyID }}</td>
-            <td class="col-name font-semibold">{{ cat.name }}</td>
+          <tr v-for="cat in categories" :key="cat.id">
+            <td class="col-id">#{{ cat.id }}</td>
+            <td class="cat-name">{{ cat.name }}</td>
+            <td class="cat-desc">{{ cat.description || '—' }}</td>
             <td class="col-usage">
-              <span class="usage-badge" :class="{ 'zero-usage': getUsageCount(cat.CategroyID) === 0 }">
-                {{ getUsageCount(cat.CategroyID) }} ticket(s)
-              </span>
+              <span class="usage-badge">{{ getUsageCount(cat) }} ticket(s)</span>
             </td>
             <td class="col-actions">
-              <button type="button" class="btn-action edit" @click="openEditModal(cat)">Edit</button>
+              <button type="button" class="btn-link edit" @click="openEditModal(cat)">Edit</button>
               <button
                 type="button"
-                class="btn-action delete"
-                :disabled="getUsageCount(cat.CategroyID) > 0"
-                :title="getUsageCount(cat.CategroyID) > 0 ? 'Cannot delete category with associated tickets' : 'Delete category'"
-                @click="confirmDelete(cat)"
+                class="btn-link delete"
+                :disabled="getUsageCount(cat) > 0"
+                @click="requestDelete(cat)"
               >
                 Delete
               </button>
@@ -211,28 +209,37 @@ async function handleDelete() {
       </table>
     </div>
 
-    <div v-if="isModalOpen" class="modal-backdrop">
+    <div v-if="isModalOpen" class="modal-backdrop" @click.self="closeModal">
       <div class="modal-card">
-        <h3 class="modal-title">{{ modalMode === 'create' ? 'Add New Category' : 'Edit Category' }}</h3>
-
-        <form @submit.prevent="handleSaveCategory">
+        <h3>{{ modalMode === 'create' ? 'Add Category' : 'Edit Category' }}</h3>
+        <form class="modal-form" @submit.prevent="handleSave">
           <div class="form-group">
-            <label for="cat-name">Category Name</label>
+            <label for="cat-name">Name</label>
             <input
               id="cat-name"
               v-model="formName"
               type="text"
-              placeholder="e.g. Email, Hardware, Software"
+              placeholder="e.g. Network, Hardware"
               required
-              autofocus
             />
-            <span v-if="formError" class="field-error">{{ formError }}</span>
           </div>
+
+          <div class="form-group">
+            <label for="cat-desc">Description</label>
+            <textarea
+              id="cat-desc"
+              v-model="formDescription"
+              rows="3"
+              placeholder="Optional description..."
+            ></textarea>
+          </div>
+
+          <div v-if="formError" class="form-error">{{ formError }}</div>
 
           <div class="modal-actions">
             <button type="button" class="btn-secondary" @click="closeModal">Cancel</button>
             <button type="submit" class="btn-primary" :disabled="isSaving">
-              {{ isSaving ? 'Saving...' : 'Save Category' }}
+              {{ isSaving ? 'Saving...' : 'Save' }}
             </button>
           </div>
         </form>
@@ -240,19 +247,20 @@ async function handleDelete() {
     </div>
 
     <ConfirmModal
-      :open="showDeleteConfirm"
+      :open="Boolean(deletingCategory)"
       title="Delete Category"
-      :message="`Are you sure you want to delete the category '${deletingCategory?.name}'?`"
-      confirm-text="Yes, Delete"
-      confirm-type="danger"
+      :message="`Are you sure you want to delete '${deletingCategory?.name ?? ''}'?`"
+      confirm-label="Delete"
+      :danger="true"
       @confirm="handleDelete"
-      @cancel="showDeleteConfirm = false"
+      @cancel="deletingCategory = null"
     />
   </div>
 </template>
 
 <style scoped>
 .categories-page {
+  padding: 1.5rem;
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
@@ -266,283 +274,241 @@ async function handleDelete() {
   gap: 1rem;
 }
 
-.page-title {
-  font-size: 1.5rem;
-  font-weight: 700;
-  color: #0f172a;
+.page-header h2 {
   margin: 0;
+  font-size: var(--text-2xl);
+  color: var(--text);
 }
 
 .page-subtitle {
-  color: #64748b;
-  font-size: 0.875rem;
-  margin: 0.25rem 0 0 0;
+  margin: 0.25rem 0 0;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
 }
 
-.btn-create {
-  background: #2563eb;
-  color: #ffffff;
-  border: none;
-  border-radius: 6px;
+.btn-primary {
   padding: 0.55rem 1rem;
-  font-size: 0.875rem;
+  border: none;
+  border-radius: var(--radius-sm);
+  background-color: var(--primary);
+  color: var(--surface);
+  font-size: var(--text-sm);
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.15s ease;
 }
 
-.btn-create:hover {
-  background: #1d4ed8;
+.btn-primary:hover:not(:disabled) {
+  background-color: var(--primary-hover);
 }
 
-.state-card {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 10px;
-  padding: 3rem 1.5rem;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 1rem;
+.btn-primary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
-.spinner {
-  width: 32px;
-  height: 32px;
-  border: 3px solid #e2e8f0;
-  border-top-color: #2563eb;
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
+.btn-secondary {
+  padding: 0.55rem 1rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background-color: var(--surface);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  cursor: pointer;
 }
 
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
+.btn-secondary:hover {
+  background-color: var(--bg);
 }
 
-.state-text {
-  color: #64748b;
-  font-size: 0.95rem;
-}
-
-.error-card {
-  border-color: #fecaca;
-  background: #fef2f2;
-}
-
-.error-text {
-  color: #b91c1c;
-  font-size: 0.95rem;
-}
-
-.empty-card {
-  background: #ffffff;
-  border: 1px dashed #cbd5e1;
-  border-radius: 10px;
-  padding: 3rem 1.5rem;
+.state-box {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 2.5rem 1.5rem;
   text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.5rem;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
 }
 
-.empty-title {
-  font-weight: 600;
-  color: #334155;
-  font-size: 1rem;
+.state-box p {
+  margin: 0 0 0.75rem;
 }
 
-.empty-subtitle {
-  color: #64748b;
-  font-size: 0.875rem;
-  margin-bottom: 0.75rem;
+.error-box {
+  background-color: var(--danger-bg);
+  border-color: var(--danger-border);
+  color: var(--danger-text);
 }
 
 .table-card {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 10px;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
   overflow: hidden;
 }
 
-.data-table {
+table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
   text-align: left;
 }
 
-.data-table th {
-  background: #f8fafc;
-  color: #475569;
+th {
+  background-color: var(--bg);
+  color: var(--text-subtle);
   font-weight: 600;
   padding: 0.75rem 1rem;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--border);
 }
 
-.data-table td {
+td {
   padding: 0.85rem 1rem;
-  border-bottom: 1px solid #f1f5f9;
-  color: #1e293b;
+  border-bottom: 1px solid var(--surface-muted);
+  color: var(--text);
   vertical-align: middle;
 }
 
 .col-id {
-  width: 80px;
-  color: #64748b;
+  width: 72px;
+  color: var(--text-muted);
   font-weight: 600;
 }
 
-.font-semibold {
+.cat-name {
   font-weight: 600;
+  color: var(--text);
+}
+
+.cat-desc {
+  color: var(--text-muted);
+}
+
+.col-usage {
+  width: 130px;
 }
 
 .usage-badge {
-  background: #f1f5f9;
-  color: #334155;
-  padding: 0.2rem 0.5rem;
-  border-radius: 4px;
-  font-size: 0.8rem;
-}
-
-.zero-usage {
-  color: #94a3b8;
+  background-color: var(--surface-muted);
+  color: var(--text-secondary);
+  padding: 0.2rem 0.55rem;
+  border-radius: var(--radius-full);
+  font-size: var(--text-xs);
+  font-weight: 600;
 }
 
 .col-actions {
-  width: 160px;
+  width: 140px;
   text-align: right;
+  white-space: nowrap;
 }
 
-.btn-action {
+.btn-link {
   background: none;
   border: none;
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
   font-weight: 500;
   cursor: pointer;
-  padding: 0.3rem 0.5rem;
+  padding: 0.25rem 0.45rem;
 }
 
-.btn-action.edit {
-  color: #2563eb;
+.btn-link.edit {
+  color: var(--primary);
 }
 
-.btn-action.edit:hover {
+.btn-link.edit:hover {
   text-decoration: underline;
 }
 
-.btn-action.delete {
-  color: #dc2626;
+.btn-link.delete {
+  color: var(--danger);
 }
 
-.btn-action.delete:hover:not(:disabled) {
+.btn-link.delete:hover:not(:disabled) {
   text-decoration: underline;
 }
 
-.btn-action.delete:disabled {
-  color: #cbd5e1;
+.btn-link.delete:disabled {
+  color: var(--border-strong);
   cursor: not-allowed;
 }
 
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.45);
+  background-color: var(--backdrop);
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 50;
   padding: 1rem;
+  z-index: 1000;
 }
 
 .modal-card {
-  background: #ffffff;
-  border-radius: 12px;
+  background-color: var(--surface);
+  border-radius: var(--radius-lg);
   width: 100%;
   max-width: 440px;
   padding: 1.5rem;
-  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+  box-shadow: var(--shadow-lg);
 }
 
-.modal-title {
-  font-size: 1.2rem;
-  font-weight: 700;
-  color: #0f172a;
-  margin: 0 0 1.25rem 0;
+.modal-card h3 {
+  margin: 0 0 1.25rem;
+  font-size: var(--text-lg);
+  color: var(--text);
+}
+
+.modal-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
 }
 
 .form-group {
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
+  gap: 0.35rem;
 }
 
 .form-group label {
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
   font-weight: 600;
-  color: #334155;
+  color: var(--text-secondary);
 }
 
-.form-group input {
-  padding: 0.6rem 0.85rem;
-  border: 1px solid #cbd5e1;
-  border-radius: 6px;
-  font-size: 0.9rem;
+.form-group input,
+.form-group textarea {
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  color: var(--text);
+  background-color: var(--surface);
   outline: none;
 }
 
-.form-group input:focus {
-  border-color: #2563eb;
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+.form-group input:focus,
+.form-group textarea:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px var(--primary-ring);
 }
 
-.field-error {
-  color: #dc2626;
-  font-size: 0.75rem;
+.form-error {
+  background-color: var(--danger-bg);
+  border: 1px solid var(--danger-border);
+  color: var(--danger-text);
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
 }
 
 .modal-actions {
   display: flex;
   justify-content: flex-end;
   gap: 0.75rem;
-  margin-top: 1.5rem;
-}
-
-.btn-secondary {
-  background: #ffffff;
-  border: 1px solid #cbd5e1;
-  color: #475569;
-  padding: 0.55rem 1rem;
-  border-radius: 6px;
-  font-size: 0.875rem;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.btn-secondary:hover {
-  background: #f8fafc;
-}
-
-.btn-primary {
-  background: #2563eb;
-  color: #ffffff;
-  border: none;
-  padding: 0.55rem 1.1rem;
-  border-radius: 6px;
-  font-size: 0.875rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.btn-primary:hover:not(:disabled) {
-  background: #1d4ed8;
-}
-
-.btn-primary:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
+  margin-top: 0.5rem;
 }
 </style>
