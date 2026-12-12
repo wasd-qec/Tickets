@@ -118,21 +118,19 @@ function handleLogout() {
 </template>
 
 <style scoped>
-/* Top-level Layout Frame */
 .app-layout {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background-color: #f8fafc;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  color: #0f172a;
+  background-color: var(--bg);
+  font-family: var(--font-sans);
+  color: var(--text);
 }
 
-/* 1. Top Navbar */
 .top-navbar {
   height: 64px;
-  background-color: #ffffff;
-  border-bottom: 1px solid #e2e8f0;
+  background-color: var(--surface);
+  border-bottom: 1px solid var(--border);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -154,14 +152,14 @@ function handleLogout() {
 }
 
 .brand-title {
-  font-size: 1.25rem;
+  font-size: var(--text-xl);
   font-weight: 700;
   letter-spacing: -0.01em;
-  color: #2563eb;
+  color: var(--primary);
 }
 
 .breadcrumb-divider {
-  color: #cbd5e1;
+  color: var(--border-strong);
   font-size: 1.1rem;
   font-weight: 300;
 }
@@ -169,10 +167,9 @@ function handleLogout() {
 .breadcrumb-current {
   font-size: 0.95rem;
   font-weight: 500;
-  color: #475569;
+  color: var(--text-subtle);
 }
 
-/* Top Navbar Right */
 .nav-right {
   display: flex;
   align-items: center;
@@ -188,39 +185,37 @@ function handleLogout() {
 .user-name {
   font-size: 0.9rem;
   font-weight: 600;
-  color: #1e293b;
+  color: var(--text);
 }
 
 .logout-btn {
   padding: 0.45rem 0.85rem;
-  background-color: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
-  font-size: 0.85rem;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
   font-weight: 500;
-  color: #475569;
+  color: var(--text-subtle);
   cursor: pointer;
   transition: all 0.15s ease-in-out;
 }
 
 .logout-btn:hover {
-  background-color: #f8fafc;
-  color: #0f172a;
-  border-color: #cbd5e1;
+  background-color: var(--bg);
+  color: var(--text);
+  border-color: var(--border-strong);
 }
 
-/* 2. Layout Body (Sidebar + Content) */
 .layout-body {
   display: flex;
   flex: 1;
   min-height: calc(100vh - 64px);
 }
 
-/* Left Sidebar */
 .sidebar {
   width: 220px;
-  background-color: #ffffff;
-  border-right: 1px solid #e2e8f0;
+  background-color: var(--surface);
+  border-right: 1px solid var(--border);
   padding: 1.25rem 0.875rem;
   display: flex;
   flex-direction: column;
@@ -237,29 +232,28 @@ function handleLogout() {
   display: flex;
   align-items: center;
   padding: 0.65rem 0.875rem;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   font-size: 0.9rem;
   font-weight: 500;
-  color: #475569;
+  color: var(--text-subtle);
   text-decoration: none;
   transition: all 0.15s ease-in-out;
 }
 
 .nav-item:hover {
-  background-color: #f1f5f9;
-  color: #0f172a;
+  background-color: var(--surface-muted);
+  color: var(--text);
 }
 
 .nav-item.active {
-  background-color: #eff6ff;
-  color: #1d4ed8;
+  background-color: var(--primary-soft);
+  color: var(--primary-hover);
   font-weight: 600;
 }
 
-/* 3. Main Content Container */
 .main-content {
   flex: 1;
-  background-color: #f8fafc;
+  background-color: var(--bg);
   overflow-y: auto;
 }
 </style>

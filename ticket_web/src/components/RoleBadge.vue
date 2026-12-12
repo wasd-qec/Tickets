@@ -13,22 +13,21 @@ const badgeClass = computed(() => {
 })
 </script>
 <style scoped>
-/* src/assets/main.css */
 .badge {
   display: inline-flex;
   align-items: center;
   padding: 0.2rem 0.6rem;
-  border-radius: 9999px;
-  font-size: 0.75rem;
+  border-radius: var(--radius-full);
+  font-size: var(--text-xs);
   font-weight: 600;
 }
-.badge-gray   { background-color: #f1f5f9; color: #475569; }
-.badge-blue   { background-color: #dbeafe; color: #1d4ed8; }
-.badge-purple { background-color: #f3e8ff; color: #7e22ce; }
-.badge-orange { background-color: #ffedd5; color: #c2410c; }
-.badge-green  { background-color: #dcfce7; color: #15803d; }
-.badge-red    { background-color: #fee2e2; color: #b91c1c; }
-.badge-yellow { background-color: #fef9c3; color: #a16207; }
+.badge-gray { background-color: var(--badge-gray-bg); color: var(--badge-gray-text); }
+.badge-blue { background-color: var(--badge-blue-bg); color: var(--badge-blue-text); }
+.badge-purple { background-color: var(--badge-purple-bg); color: var(--badge-purple-text); }
+.badge-orange { background-color: var(--badge-orange-bg); color: var(--badge-orange-text); }
+.badge-green { background-color: var(--badge-green-bg); color: var(--badge-green-text); }
+.badge-red { background-color: var(--badge-red-bg); color: var(--badge-red-text); }
+.badge-yellow { background-color: var(--badge-yellow-bg); color: var(--badge-yellow-text); }
 </style>
 <template>
   <span class="badge" :class="badgeClass">{{ role }}</span>

@@ -53,163 +53,93 @@ async function SubmitRegistration() {
 }
 </script>
 <template>
-  <div>RegisterView</div>
-  <form @submit.prevent="SubmitRegistration">
-    <p>Username</p>
-    <input v-model="username" type="text" placeholder="Enter your username" />
+  <div class="register-container">
+    <h2 class="register-title">Register</h2>
+    <form @submit.prevent="SubmitRegistration">
+      <p class="field-label">Username</p>
+      <input v-model="username" type="text" placeholder="Enter your username" />
 
-    <p>Password</p>
-    <input v-model="password" type="password" placeholder="Enter your password"/>
-    <div v-if="errorMessage" class="error-message">
-    {{ errorMessage }}
-    </div>
-    <button type="button" @click="SubmitRegistration" :disabled="isLoading">
-    {{ isLoading ? 'Registering' : 'register' }}
-    </button>
-  </form>
-  
+      <p class="field-label">Password</p>
+      <input v-model="password" type="password" placeholder="Enter your password" />
+      <div v-if="errorMessage" class="error-message">
+        {{ errorMessage }}
+      </div>
+      <button type="button" @click="SubmitRegistration" :disabled="isLoading">
+        {{ isLoading ? 'Registering' : 'register' }}
+      </button>
+    </form>
+  </div>
 </template>
 
 <style scoped>
-.auth-page {
-  min-height: 100vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background-color: #f8fafc;
-  padding: 1.5rem;
-}
-
-.auth-card {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
-  max-width: 420px;
-  width: 100%;
+.register-container {
+  max-width: 380px;
+  margin: 4rem auto;
   padding: 2rem;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
 }
 
-.auth-header {
-  text-align: center;
-  margin-bottom: 1.75rem;
+.register-title {
+  margin: 0 0 1rem;
+  font-size: var(--text-2xl);
+  color: var(--text);
 }
 
-.brand-logo {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-weight: 700;
-  font-size: 1.25rem;
-  color: #0f172a;
-  text-decoration: none;
-  margin-bottom: 1rem;
-}
-
-.brand-icon {
-  background: #2563eb;
-  color: #ffffff;
-  font-size: 0.75rem;
-  font-weight: 800;
-  padding: 0.25rem 0.5rem;
-  border-radius: 6px;
-}
-
-.auth-title {
-  font-size: 1.35rem;
-  font-weight: 700;
-  color: #0f172a;
-  margin: 0 0 0.25rem 0;
-}
-
-.auth-subtitle {
-  color: #64748b;
-  font-size: 0.875rem;
-  margin: 0;
-}
-
-.alert-error {
-  background: #fef2f2;
-  border: 1px solid #fecaca;
-  color: #b91c1c;
-  padding: 0.65rem 0.85rem;
-  border-radius: 6px;
-  font-size: 0.85rem;
-  margin-bottom: 1rem;
-}
-
-.auth-form {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
-.form-group {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-}
-
-.form-group label {
-  font-size: 0.85rem;
+.field-label {
+  font-size: var(--text-sm);
   font-weight: 600;
-  color: #334155;
+  color: var(--text-secondary);
+  margin: 0.75rem 0 0.25rem;
 }
 
-.form-group input {
-  padding: 0.6rem 0.85rem;
-  border: 1px solid #cbd5e1;
-  border-radius: 6px;
-  font-size: 0.9rem;
+input {
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  color: var(--text);
+  background-color: var(--surface);
   outline: none;
 }
 
-.form-group input:focus {
-  border-color: #2563eb;
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+input:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px var(--primary-ring);
 }
 
-.field-error {
-  color: #dc2626;
-  font-size: 0.75rem;
+.error-message {
+  margin-top: 0.75rem;
+  background-color: var(--danger-bg);
+  border: 1px solid var(--danger-border);
+  color: var(--danger-text);
+  padding: 0.6rem 0.75rem;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
 }
 
-.btn-submit {
-  background: #2563eb;
-  color: #ffffff;
+button {
+  width: 100%;
+  margin-top: 1.25rem;
+  padding: 0.65rem 1rem;
   border: none;
-  border-radius: 6px;
-  padding: 0.7rem;
+  border-radius: var(--radius-sm);
+  background-color: var(--primary);
+  color: var(--surface);
+  font-size: var(--text-sm);
   font-weight: 600;
   cursor: pointer;
-  margin-top: 0.5rem;
-  transition: background 0.15s ease;
 }
 
-.btn-submit:hover:not(:disabled) {
-  background: #1d4ed8;
+button:hover:not(:disabled) {
+  background-color: var(--primary-hover);
 }
 
-.btn-submit:disabled {
+button:disabled {
   opacity: 0.6;
   cursor: not-allowed;
-}
-
-.auth-footer {
-  text-align: center;
-  font-size: 0.85rem;
-  color: #64748b;
-  margin-top: 1.5rem;
-  margin-bottom: 0;
-}
-
-.auth-footer a {
-  color: #2563eb;
-  text-decoration: none;
-  font-weight: 500;
-}
-
-.auth-footer a:hover {
-  text-decoration: underline;
 }
 </style>

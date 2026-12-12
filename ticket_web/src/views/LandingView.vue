@@ -21,7 +21,7 @@ import { RouterLink } from 'vue-router'
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: #f8fafc;
+  background-color: var(--bg);
 }
 
 .button-group {
@@ -34,9 +34,9 @@ import { RouterLink } from 'vue-router'
   align-items: center;
   justify-content: center;
   padding: 0.75rem 1.75rem;
-  font-size: 1rem;
+  font-size: var(--text-base);
   font-weight: 600;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   text-decoration: none;
   cursor: pointer;
   transition: all 0.15s ease-in-out;
@@ -44,22 +44,22 @@ import { RouterLink } from 'vue-router'
 }
 
 .btn-login {
-  background-color: #ffffff;
-  color: #0f172a;
-  border-color: #cbd5e1;
+  background-color: var(--surface);
+  color: var(--text);
+  border-color: var(--border-strong);
 }
 
 .btn-login:hover {
-  background-color: #f1f5f9;
-  border-color: #94a3b8;
+  background-color: var(--surface-muted);
+  border-color: var(--border-hover);
 }
 
 .btn-register {
-  background-color: #2563eb;
-  color: #ffffff;
+  background-color: var(--primary);
+  color: var(--surface);
 }
 
 .btn-register:hover {
-  background-color: #1d4ed8;
+  background-color: var(--primary-hover);
 }
 </style>

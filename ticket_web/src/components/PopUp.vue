@@ -37,22 +37,22 @@ const { toasts, removeToast } = useToast()
   justify-content: space-between;
   gap: 0.75rem;
   padding: 0.75rem 1rem;
-  border-radius: 8px;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
-  font-size: 0.875rem;
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  font-size: var(--text-sm);
   font-weight: 500;
-  background: #ffffff;
-  border-left: 4px solid #2563eb;
+  background: var(--surface);
+  border-left: 4px solid var(--primary);
 }
 
 .toast-success {
-  border-left-color: #16a34a;
-  color: #0f172a;
+  border-left-color: var(--success);
+  color: var(--text);
 }
 
 .toast-error {
-  border-left-color: #dc2626;
-  color: #dc2626;
+  border-left-color: var(--danger);
+  color: var(--danger);
 }
 
 .toast-message {
@@ -62,8 +62,8 @@ const { toasts, removeToast } = useToast()
 .toast-close {
   background: transparent;
   border: none;
-  font-size: 1.125rem;
-  color: #64748b;
+  font-size: var(--text-lg);
+  color: var(--text-muted);
   cursor: pointer;
   padding: 0 0.25rem;
 }

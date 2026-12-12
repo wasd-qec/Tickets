@@ -59,36 +59,73 @@ async function handleLogin() {
 
 <style scoped>
 .login-container {
-  max-width: 360px;
-  margin: 2rem auto;
-  padding: 1.5rem;
+  max-width: 380px;
+  margin: 4rem auto;
+  padding: 2rem;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.login-container h2 {
+  margin: 0 0 1rem;
+  font-size: var(--text-2xl);
+  color: var(--text);
 }
 
 .error-banner {
-  background-color: #fee2e2;
-  border: 1px solid #ef4444;
-  color: #b91c1c;
-  padding: 0.5rem 0.75rem;
-  border-radius: 4px;
+  background-color: var(--danger-bg);
+  border: 1px solid var(--danger-border);
+  color: var(--danger-text);
+  padding: 0.6rem 0.75rem;
+  border-radius: var(--radius-sm);
   margin-bottom: 1rem;
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
 }
 
 .title {
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
   font-weight: 600;
+  color: var(--text-secondary);
   margin: 0.75rem 0 0.25rem;
 }
 
 input {
   width: 100%;
-  padding: 0.5rem;
-  box-sizing: border-box;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  color: var(--text);
+  background-color: var(--surface);
+  outline: none;
+}
+
+input:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px var(--primary-ring);
 }
 
 button {
-  margin-top: 1rem;
-  padding: 0.5rem 1rem;
+  width: 100%;
+  margin-top: 1.25rem;
+  padding: 0.65rem 1rem;
+  border: none;
+  border-radius: var(--radius-sm);
+  background-color: var(--primary);
+  color: var(--surface);
+  font-size: var(--text-sm);
+  font-weight: 600;
   cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  background-color: var(--primary-hover);
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 </style>

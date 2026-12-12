@@ -50,35 +50,35 @@ const label = computed(() => {
   display: inline-flex;
   align-items: center;
   padding: 0.2rem 0.6rem;
-  border-radius: 9999px;
-  font-size: 0.75rem;
+  border-radius: var(--radius-full);
+  font-size: var(--text-xs);
   font-weight: 600;
   line-height: 1.2;
   white-space: nowrap;
 }
 
 .stage-blue {
-  background-color: #dbeafe;
-  color: #1d4ed8;
+  background-color: var(--badge-blue-bg);
+  color: var(--badge-blue-text);
 }
 
 .stage-orange {
-  background-color: #ffedd5;
-  color: #c2410c;
+  background-color: var(--badge-orange-bg);
+  color: var(--badge-orange-text);
 }
 
 .stage-green {
-  background-color: #dcfce7;
-  color: #15803d;
+  background-color: var(--badge-green-bg);
+  color: var(--badge-green-text);
 }
 
 .stage-gray {
-  background-color: #f1f5f9;
-  color: #475569;
+  background-color: var(--badge-gray-bg);
+  color: var(--badge-gray-text);
 }
 
 .stage-red {
-  background-color: #fee2e2;
-  color: #b91c1c;
+  background-color: var(--badge-red-bg);
+  color: var(--badge-red-text);
 }
 </style>

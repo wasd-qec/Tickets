@@ -66,16 +66,16 @@
       <button type="button" :class="{ active: activeTab === 'all' }" @click="activeTab = 'all'">All</button>
       <button type="button" :class="{ active: activeTab === 'open' }" @click="activeTab = 'open'">Open</button>
       <button type="button" :class="{ active: activeTab === 'closed' }" @click="activeTab = 'closed'">Closed</button>
-        </div>
-
-     <div v-if="isloading">Loading your tickets...</div>
-
-     <div v-else-if="errorMessage">
-      <p>{{ errorMessage }}</p>
-      <button type="button" @click="loadData">Retry</button>
     </div>
 
-    <div v-else-if="myTickets.length === 0">No tickets found.</div>
+    <div v-if="isloading" class="state-box">Loading your tickets...</div>
+
+    <div v-else-if="errorMessage" class="state-box error-box">
+      <p>{{ errorMessage }}</p>
+      <button type="button" class="btn-primary" @click="loadData">Retry</button>
+    </div>
+
+    <div v-else-if="myTickets.length === 0" class="state-box">No tickets found.</div>
 
     <div v-else class="ticket-list">
       <div
@@ -84,248 +84,128 @@
         class="ticket-card"
         @click="router.push(`/tickets/${t.id}`)"
       >
-      <div>#{{ t.id }} — {{ t.title }}</div>
-      <div>{{ getCategoryName(categories, t.categoryId) }}</div>
-      <StatusBadge :status="t.status" />
-      <PriorityBadge :priority="t.priority" />
+        <div class="ticket-title">#{{ t.id }} — {{ t.title }}</div>
+        <div class="ticket-category">{{ getCategoryName(categories, t.categoryId) }}</div>
+        <div class="ticket-badges">
+          <StatusBadge :status="t.status" />
+          <PriorityBadge :priority="t.priority" />
+        </div>
       </div>
     </div>
   </div>
-
 </template>
 
 <style scoped>
-.my-tickets-page {
+.my-Ticket {
+  padding: 1.5rem;
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
 }
 
-.page-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 1rem;
-}
-
-.page-title {
-  font-size: 1.5rem;
-  font-weight: 700;
-  color: #0f172a;
+.my-Ticket h2 {
   margin: 0;
+  font-size: var(--text-2xl);
+  color: var(--text);
 }
 
-.page-subtitle {
-  color: #64748b;
-  font-size: 0.875rem;
-  margin: 0.25rem 0 0 0;
+.tabs {
+  display: inline-flex;
+  align-self: flex-start;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  background-color: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
 }
 
-.btn-create {
-  background: #2563eb;
-  color: #ffffff;
+.tabs button {
+  padding: 0.45rem 0.9rem;
   border: none;
-  border-radius: 6px;
-  padding: 0.55rem 1rem;
-  font-size: 0.875rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 0.15s ease;
-}
-
-.btn-create:hover {
-  background: #1d4ed8;
-}
-
-.tabs-card {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 10px;
-  padding: 0.5rem 0.75rem;
-}
-
-.filter-tabs {
-  display: flex;
-  gap: 0.5rem;
-}
-
-.tab-btn {
-  padding: 0.45rem 0.85rem;
-  border-radius: 6px;
-  border: none;
+  border-radius: var(--radius-sm);
   background: transparent;
-  font-size: 0.875rem;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
   font-weight: 500;
-  color: #64748b;
   cursor: pointer;
 }
 
-.tab-btn.active {
-  background: #f1f5f9;
-  color: #0f172a;
+.tabs button.active {
+  background-color: var(--surface);
+  color: var(--text);
   font-weight: 600;
+  box-shadow: var(--shadow-sm);
 }
 
-.state-card {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 10px;
-  padding: 3rem 1.5rem;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 1rem;
-}
-
-.spinner {
-  width: 32px;
-  height: 32px;
-  border: 3px solid #e2e8f0;
-  border-top-color: #2563eb;
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.state-text {
-  color: #64748b;
-  font-size: 0.95rem;
-}
-
-.error-card {
-  border-color: #fecaca;
-  background: #fef2f2;
-}
-
-.error-text {
-  color: #b91c1c;
-  font-size: 0.95rem;
-}
-
-.empty-card {
-  background: #ffffff;
-  border: 1px dashed #cbd5e1;
-  border-radius: 10px;
-  padding: 3rem 1.5rem;
+.state-box {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 2rem 1.5rem;
   text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.5rem;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
 }
 
-.empty-title {
-  font-weight: 600;
-  color: #334155;
-  font-size: 1rem;
-}
-
-.empty-subtitle {
-  color: #64748b;
-  font-size: 0.875rem;
-  margin-bottom: 0.75rem;
+.error-box {
+  background-color: var(--danger-bg);
+  border-color: var(--danger-border);
+  color: var(--danger-text);
 }
 
 .btn-primary {
-  background: #2563eb;
-  color: #ffffff;
-  border: none;
+  margin-top: 0.75rem;
   padding: 0.5rem 1rem;
-  border-radius: 6px;
-  font-size: 0.875rem;
-  font-weight: 500;
+  border: none;
+  border-radius: var(--radius-sm);
+  background-color: var(--primary);
+  color: var(--surface);
+  font-size: var(--text-sm);
+  font-weight: 600;
   cursor: pointer;
 }
 
 .btn-primary:hover {
-  background: #1d4ed8;
+  background-color: var(--primary-hover);
 }
 
-.tickets-grid {
+.ticket-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
   gap: 1rem;
 }
 
 .ticket-card {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 10px;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
   padding: 1.25rem;
-  cursor: pointer;
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 0.6rem;
+  cursor: pointer;
   transition: transform 0.12s ease, box-shadow 0.12s ease;
 }
 
 .ticket-card:hover {
   transform: translateY(-2px);
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.07);
-}
-
-.ticket-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.ticket-id {
-  font-size: 0.8rem;
-  font-weight: 700;
-  color: #64748b;
-}
-
-.badges {
-  display: flex;
-  gap: 0.4rem;
+  box-shadow: var(--shadow-md);
 }
 
 .ticket-title {
-  font-size: 1rem;
+  font-size: var(--text-base);
   font-weight: 600;
-  color: #0f172a;
-  margin: 0;
-  line-height: 1.4;
+  color: var(--text);
 }
 
-.ticket-desc {
-  font-size: 0.85rem;
-  color: #64748b;
-  margin: 0;
-  line-height: 1.5;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+.ticket-category {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
 }
 
-.ticket-footer {
+.ticket-badges {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: auto;
-  padding-top: 0.5rem;
-  border-top: 1px solid #f1f5f9;
-}
-
-.category-tag {
-  font-size: 0.75rem;
-  background: #f1f5f9;
-  color: #475569;
-  padding: 0.2rem 0.5rem;
-  border-radius: 4px;
-}
-
-.ticket-date {
-  font-size: 0.75rem;
-  color: #94a3b8;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
 }
 </style>

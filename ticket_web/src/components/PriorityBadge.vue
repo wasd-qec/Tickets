@@ -42,25 +42,25 @@ const label = computed(() => {
   display: inline-flex;
   align-items: center;
   padding: 0.2rem 0.6rem;
-  border-radius: 9999px;
-  font-size: 0.75rem;
+  border-radius: var(--radius-full);
+  font-size: var(--text-xs);
   font-weight: 600;
   line-height: 1.2;
   white-space: nowrap;
 }
 
 .priority-red {
-  background-color: #fee2e2;
-  color: #b91c1c;
+  background-color: var(--badge-red-bg);
+  color: var(--badge-red-text);
 }
 
 .priority-yellow {
-  background-color: #fef9c3;
-  color: #a16207;
+  background-color: var(--badge-yellow-bg);
+  color: var(--badge-yellow-text);
 }
 
 .priority-gray {
-  background-color: #f1f5f9;
-  color: #475569;
+  background-color: var(--badge-gray-bg);
+  color: var(--badge-gray-text);
 }
 </style>

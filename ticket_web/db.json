@@ -64,12 +64,13 @@
       "id": "1",
       "title": "Cannot connect to campus Wi-Fi",
       "description": "The connection drops constantly every 2 minutes while in the library.",
-      "status": "OPEN",
+      "status": "IN_PROGRESS",
       "priority": "HIGH",
       "categoryId": 1,
       "authorId": 1,
       "createdAt": "2026-03-20T08:30:00Z",
-      "updatedAt": "2026-03-20T08:30:00Z"
+      "updatedAt": "2026-03-20T08:30:00Z",
+      "assignedToId": "5"
     },
     {
       "id": "2",
