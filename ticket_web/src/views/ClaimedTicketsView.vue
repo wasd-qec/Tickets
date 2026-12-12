@@ -1,187 +1,83 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
-import { useAuthStore } from '@/stores/auth'
-import { api } from '@/services/api'
-import type { Stage, Tickets } from '@/Data/Ticket'
-import type { Category } from '@/Data/Categories'
-import type { User } from '@/Data/User'
+import { useAuthStore } from '@/stores/auth';
+import { getCategories,getTicketById, getTickets } from '@/services/api';
+import type { Ticket } from '@/Data/Ticket';
+import {computed, onMounted, ref} from 'vue';
+import type { Category } from '@/Data/Categories';
+import { useRouter } from 'vue-router';
+import { getCategoryName } from '@/utils/lookups';
 import StatusBadge from '@/components/StatusBadge.vue'
 import PriorityBadge from '@/components/PriorityBadge.vue'
 
-const router = useRouter()
-const auth = useAuthStore()
+const router = useRouter();
+const auth = useAuthStore();
+const tickets = ref<Ticket[]>([]);
+const categories = ref<Category[]>([]);
+const errorMessage = ref('');
+const isLoading = ref(true);
+const activeTab = ref<'OPEN' | 'COMPLETED' | 'ALL' >('ALL')
 
-const tickets = ref<Tickets[]>([])
-const categories = ref<Category[]>([])
-const users = ref<User[]>([])
-const isLoading = ref(true)
-const errorMessage = ref('')
+const Mytickets = computed(() =>{
+    const assigneeID = auth.currentUser?.id;
+    if(!assigneeID) return []
 
-const filter = ref<'all' | 'active' | 'resolved'>('all')
-
-async function fetchData() {
-  isLoading.value = true
-  errorMessage.value = ''
-  try {
-    const [tData, cData, uData] = await Promise.all([
-      api.getTickets(),
-      api.getCategories(),
-      api.getUsers(),
-    ])
-    tickets.value = tData
-    categories.value = cData
-    users.value = uData
-  } catch {
-    errorMessage.value = 'Failed to load claimed tickets. Please ensure mock API server is running.'
-  } finally {
-    isLoading.value = false
+    const ownedTickets = tickets.value.filter((t)=>
+    assigneeID === t.assignedToId
+    )
+    if(activeTab.value==='COMPLETED'){return ownedTickets.filter((t)=>
+      t.status==='CANCELLED'||t.status==='RESOLVED'||t.status==='CLOSED'
+    )}
+    else if(activeTab.value==='OPEN'){
+      return ownedTickets.filter((t)=>
+      t.status==='OPEN'||t.status==='IN_PROGRESS'
+    )
+    }
+    return ownedTickets
+})
+async function loadData(){
+  isLoading.value=true;
+  errorMessage.value='';
+  try{
+    const [tlist, clist] = await Promise.all([getTickets(),getCategories()]);
+      tickets.value=tlist;
+      categories.value=clist;
+  }
+  catch {
+    errorMessage.value = 'Failed to load your tickets. Is the server running?'
+  }
+  finally{
+    isLoading.value=false;
   }
 }
-
-onMounted(() => {
-  fetchData()
+onMounted(async()=>
+{
+  loadData();
 })
-
-const claimedTickets = computed(() => {
-  const currentUserId = auth.currentUser?.id
-  if (!currentUserId) return []
-  return tickets.value.filter((t) => t.Assignto === currentUserId)
-})
-
-const filteredTickets = computed(() => {
-  const activeStages: Stage[] = ['Opened', 'In Progress']
-  const resolvedStages: Stage[] = ['Resolved', 'Closed', 'Cancelled']
-
-  if (filter.value === 'active') {
-    return claimedTickets.value.filter((t) => activeStages.includes(t.Stage))
-  }
-  if (filter.value === 'resolved') {
-    return claimedTickets.value.filter((t) => resolvedStages.includes(t.Stage))
-  }
-  return claimedTickets.value
-})
-
-function getCategoryName(categoryId: number) {
-  const found = categories.value.find((c) => c.CategroyID === categoryId)
-  return found ? String(found.name) : 'General'
-}
-
-function getAuthorName(authorId: number) {
-  const found = users.value.find((u) => u.id === authorId)
-  return found ? found.username : `User #${authorId}`
-}
-
-function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  })
-}
-
-function goToDetail(id: number) {
-  router.push(`/tickets/${id}`)
-}
 </script>
-
 <template>
-  <div class="claimed-page">
-    <div class="page-header">
-      <div>
-        <h1 class="page-title">Claimed Tickets</h1>
-        <p class="page-subtitle">Tickets currently assigned to you for resolution</p>
-      </div>
-
-      <button type="button" class="btn-queue" @click="router.push('/queue')">
-        Browse Unassigned Queue
-      </button>
+  <div>
+    <h2>
+      Claimed Tickets
+    </h2>
+    <div>
+      <button type="button" :class="{active: activeTab === 'ALL'}" @click="activeTab='ALL'">ALL</button>
+      <button type="button" :class="{active: activeTab === 'OPEN'}" @click="activeTab='OPEN'">OPEN</button>
+      <button type="button" :class="{active: activeTab === 'COMPLETED''}" @click="activeTab='COMPLETED'">COMPLETED</button>
     </div>
-
-    <div class="tabs-card">
-      <div class="filter-tabs">
-        <button
-          type="button"
-          class="tab-btn"
-          :class="{ active: filter === 'all' }"
-          @click="filter = 'all'"
-        >
-          All Assigned ({{ claimedTickets.length }})
-        </button>
-        <button
-          type="button"
-          class="tab-btn"
-          :class="{ active: filter === 'active' }"
-          @click="filter = 'active'"
-        >
-          Active
-        </button>
-        <button
-          type="button"
-          class="tab-btn"
-          :class="{ active: filter === 'resolved' }"
-          @click="filter = 'resolved'"
-        >
-          Resolved / Closed
-        </button>
-      </div>
+    <div v-if="isLoading">loading</div>
+    <div v-else-if="errorMessage" >
+      <p>{{ errorMessage }}</p>
+      <button type="button" @click="loadData">retry</button>
     </div>
-
-    <div v-if="isLoading" class="state-card">
-      <div class="spinner"></div>
-      <p class="state-text">Loading your claimed tickets...</p>
-    </div>
-
-    <div v-else-if="errorMessage" class="state-card error-card">
-      <p class="error-text">{{ errorMessage }}</p>
-      <button type="button" class="btn-primary" @click="fetchData">Retry</button>
-    </div>
-
-    <div v-else-if="filteredTickets.length === 0" class="empty-card">
-      <p class="empty-title">No claimed tickets</p>
-      <p class="empty-subtitle">
-        {{
-          filter === 'all'
-            ? 'You have not claimed any tickets yet. Claim one from the ticket queue.'
-            : 'No tickets match the selected status filter.'
-        }}
-      </p>
-      <button
-        v-if="filter === 'all'"
-        type="button"
-        class="btn-primary"
-        @click="router.push('/queue')"
-      >
-        Go to Ticket Queue
-      </button>
-    </div>
-
-    <div v-else class="tickets-grid">
-      <div
-        v-for="ticket in filteredTickets"
-        :key="ticket.TicketID"
-        class="ticket-card"
-        @click="goToDetail(ticket.TicketID)"
-      >
-        <div class="ticket-header">
-          <span class="ticket-id">#{{ ticket.TicketID }}</span>
-          <div class="badges">
-            <PriorityBadge :priority="ticket.Priority" />
-            <StatusBadge :Stage="ticket.Stage" />
-          </div>
-        </div>
-
-        <h3 class="ticket-title">{{ ticket.Name }}</h3>
-        <p v-if="ticket.Description" class="ticket-desc">{{ ticket.Description }}</p>
-
-        <div class="ticket-footer">
-          <div class="footer-meta">
-            <span class="category-tag">{{ getCategoryName(ticket.CategoryID) }}</span>
-            <span class="author-tag">By {{ getAuthorName(ticket.CreateBy) }}</span>
-          </div>
-          <span class="ticket-date">{{ formatDate(ticket.UpdatedAt) }}</span>
-        </div>
-      </div>
+    <div v-else="TicketList"
+      v-for="t in tickets"
+      :t.id
+      class="ticket card"
+      @click="router.push(`/tickets/${t.id}`)">
+      <div>#{{ t.id }} — {{ t.title }}</div>
+      <div>{{ getCategoryName(categories, t.categoryId) }}</div>
+      <StatusBadge :status="t.status" />
+      <PriorityBadge :priority="t.priority" />
     </div>
   </div>
 </template>

@@ -66,7 +66,7 @@
       <button type="button" :class="{ active: activeTab === 'all' }" @click="activeTab = 'all'">All</button>
       <button type="button" :class="{ active: activeTab === 'open' }" @click="activeTab = 'open'">Open</button>
       <button type="button" :class="{ active: activeTab === 'closed' }" @click="activeTab = 'closed'">Closed</button>
-    </div>
+        </div>
 
      <div v-if="isloading">Loading your tickets...</div>
 
