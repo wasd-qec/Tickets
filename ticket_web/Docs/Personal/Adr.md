@@ -11,6 +11,4 @@
 Bugs:
 
 - the active complete is not filtering
-- reload page takes you back to login
 - the search bar doesnt work
-- delete the category doesnt work

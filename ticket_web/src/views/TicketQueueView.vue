@@ -35,10 +35,17 @@ const availableStages = computed(() =>
   activeToggle.value === 'Active' ? activeStages : completedStages,
 )
 const filteredTickets = computed(() => {
+  const q = search.value.trim().toLowerCase()
   return tickets.value.filter((t) => {
+    if (!availableStages.value.includes(t.status)) return false
     if (statusFilter.value && t.status !== statusFilter.value) return false
     if (priorityFilter.value && t.priority !== priorityFilter.value) return false
-    if (categoryFilter.value && t.categoryId !== Number(categoryFilter.value)) return false
+    if (categoryFilter.value !== '' && String(t.categoryId) !== String(categoryFilter.value)) return false
+    if (q) {
+      const matchTitle = t.title.toLowerCase().includes(q)
+      const matchDesc = t.description?.toLowerCase().includes(q) ?? false
+      if (!matchTitle && !matchDesc) return false
+    }
     return true
   })
 })
