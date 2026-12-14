@@ -112,21 +112,13 @@
       "id": "5",
       "title": "Printer paper jam in Hall B",
       "description": "Printer tray 2 has paper jammed inside and LED blinking red.",
-      "status": "OPEN",
+      "status": "IN_PROGRESS",
       "priority": "MEDIUM",
       "categoryId": 2,
       "authorId": 1,
       "createdAt": "2026-03-21T07:45:00Z",
-      "updatedAt": "2026-03-21T07:45:00Z"
-    },
-    {
-      "title": "hello",
-      "description": "sca",
-      "priority": "HIGH",
-      "status": "IN_PROGRESS",
-      "categoryId": 2,
-      "authorId": "1",
-      "id": "tjhX2Ehj-xQ"
+      "updatedAt": "2026-03-21T07:45:00Z",
+      "assignedToId": "3"
     }
   ],
   "comments": [
@@ -191,6 +183,46 @@
       "authorId": "5",
       "content": "sdsda",
       "id": "ZejWi5JN6-Q"
+    },
+    {
+      "ticketId": null,
+      "authorId": "5",
+      "content": "Status changed to OPEN by admin.",
+      "isSystem": true,
+      "createdAt": "2026-12-14T15:12:49.275Z",
+      "id": "wP5j_rLrFSY"
+    },
+    {
+      "ticketId": null,
+      "authorId": "5",
+      "content": "Priority changed to MEDIUM by admin.",
+      "isSystem": true,
+      "createdAt": "2026-12-14T15:12:50.574Z",
+      "id": "Du0O8uBYhuI"
+    },
+    {
+      "ticketId": null,
+      "authorId": "5",
+      "content": "Category changed to Network by admin.",
+      "isSystem": true,
+      "createdAt": "2026-12-14T15:12:51.718Z",
+      "id": "wN0pz9nab5Y"
+    },
+    {
+      "ticketId": 5,
+      "authorId": "3",
+      "content": "Ticket claimed by tech.",
+      "isSystem": true,
+      "createdAt": "2026-12-14T15:13:38.564Z",
+      "id": "D7lkgXy1JhQ"
+    },
+    {
+      "ticketId": 5,
+      "authorId": "3",
+      "content": "Status changed to IN_PROGRESS by tech.",
+      "isSystem": true,
+      "createdAt": "2026-12-14T15:13:38.569Z",
+      "id": "CSfhytkwIQ8"
     }
   ],
   "$schema": "./node_modules/json-server/schema.json"
