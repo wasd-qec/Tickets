@@ -25,11 +25,11 @@ const Mytickets = computed(() =>{
     assigneeID === t.assignedToId
     )
     if(activeTab.value==='COMPLETED'){return ownedTickets.filter((t)=>
-      t.status==='CANCELLED'||t.status==='RESOLVED'||t.status==='CLOSED'
+      t.status==='CANCELLED'||t.status==='CLOSED'
     )}
     else if(activeTab.value==='OPEN'){
       return ownedTickets.filter((t)=>
-      t.status==='OPEN'||t.status==='IN_PROGRESS'
+      t.status==='OPEN'||t.status==='IN_PROGRESS'||t.status==='RESOLVED'
     )
     }
     return ownedTickets

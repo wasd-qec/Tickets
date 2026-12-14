@@ -51,6 +51,11 @@
       "id": "4",
       "name": "Account & Access",
       "description": "Password resets, permissions, and multi-factor auth"
+    },
+    {
+      "name": "dsfa",
+      "description": "xfgh",
+      "id": "6hdTURxjW2E"
     }
   ],
   "tickets": [
@@ -113,6 +118,15 @@
       "authorId": 1,
       "createdAt": "2026-03-21T07:45:00Z",
       "updatedAt": "2026-03-21T07:45:00Z"
+    },
+    {
+      "title": "hello",
+      "description": "sca",
+      "priority": "HIGH",
+      "status": "IN_PROGRESS",
+      "categoryId": 2,
+      "authorId": "1",
+      "id": "tjhX2Ehj-xQ"
     }
   ],
   "comments": [
@@ -147,6 +161,36 @@
       "isSystem": true,
       "content": "Status changed to RESOLVED. License provisioned via enterprise portal.",
       "createdAt": "2026-03-19T16:45:00Z"
+    },
+    {
+      "ticketId": 1,
+      "authorId": "1",
+      "content": "hi",
+      "id": "cIrXShRqg1Q"
+    },
+    {
+      "ticketId": 1,
+      "authorId": "1",
+      "content": "hello",
+      "id": "1nO_6M55ACA"
+    },
+    {
+      "ticketId": 2,
+      "authorId": 5,
+      "content": "hi",
+      "id": "XlkJ80GjrrU"
+    },
+    {
+      "ticketId": null,
+      "authorId": "1",
+      "content": "hi",
+      "id": "f23a-LJ7rD4"
+    },
+    {
+      "ticketId": null,
+      "authorId": "5",
+      "content": "sdsda",
+      "id": "ZejWi5JN6-Q"
     }
   ],
   "$schema": "./node_modules/json-server/schema.json"

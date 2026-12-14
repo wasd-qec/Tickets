@@ -7,11 +7,14 @@
   import {useRouter, useRoute} from 'vue-router';
   import { useAuthStore } from '@/stores/auth';
   import { getCategoryName, getUserName } from '@/utils/lookups';
-  import { getTicketById, getCommentsByTicket, getCategories, getUsers, addComment, getUserById, updateTicket} from '@/services/api'
+  import { getTicketById, getCommentsByTicket, getCategories, getUsers, addComment, deleteComment, deleteTicket, updateTicket } from '@/services/api'
+  import { useToast } from '@/composables/useToast';
+  import ConfirmModal from '@/components/ConfirmModal.vue';
 
   const route = useRoute();
   const auth = useAuthStore();
   const router = useRouter();
+  const { showToast } = useToast();
 
   const ticketId = route.params.id as string
   const ticket = ref<Ticket | null>(null);
@@ -22,6 +25,9 @@
   const isloading = ref(true);
   const users = ref<User[]>([]);
   const isForbidden = ref(false);
+  const commentToDelete = ref<Comment | null>(null);
+  const showDeleteTicketConfirm = ref(false);
+  const isAdmin = computed(() => auth.currentUser?.role === 'ADMIN');
 
   async function loadingData(){
     isloading.value=true;
@@ -63,28 +69,108 @@
     return true;
   }
   async function handleAddComment() {
-    if(!ticket.value||!auth.currentUser||!newComment.value.trim()) return
-    const created = await addComment({
-      ticketId: Number(ticketId), 
-      authorId: auth.currentUser?.id,
-      content: newComment.value.trim(),
-    })
-    comments.value.push(created)
-    newComment.value = '';
+    if (!ticket.value || !auth.currentUser || !newComment.value.trim()) return
+    try {
+      const created = await addComment({
+        ticketId: Number(ticket.value.id),
+        authorId: auth.currentUser.id,
+        content: newComment.value.trim(),
+        isSystem: false,
+        createdAt: new Date().toISOString(),
+      })
+      comments.value.push(created)
+      newComment.value = ''
+    } catch {
+      showToast('Failed to post comment', 'error')
+    }
   }
-    async function handleTicketUpdate(patch: Partial<Ticket>) {
-  if (!ticket.value) return
-  const updated = await updateTicket(ticket.value.id, patch)
-  ticket.value = updated
-}
+
+  async function logSystemMessages(prev: Ticket, patch: Partial<Ticket>) {
+    const actor = auth.currentUser?.username ?? 'Staff'
+    const messages: string[] = []
+
+    if (patch.assignedToId !== undefined && String(patch.assignedToId) !== String(prev.assignedToId ?? '')) {
+      if (!prev.assignedToId && String(patch.assignedToId) === String(auth.currentUser?.id)) {
+        messages.push(`Ticket claimed by ${actor}.`)
+      } else {
+        const assignee = users.value.find((u) => String(u.id) === String(patch.assignedToId))
+        messages.push(
+          assignee
+            ? `Ticket assigned to ${assignee.username} by ${actor}.`
+            : `Ticket unassigned by ${actor}.`,
+        )
+      }
+    }
+
+    if (patch.categoryId !== undefined && String(patch.categoryId) !== String(prev.categoryId)) {
+      const catName = getCategoryName(categories.value, patch.categoryId)
+      messages.push(`Category changed to ${catName} by ${actor}.`)
+    }
+
+    if (patch.priority !== undefined && patch.priority !== prev.priority) {
+      messages.push(`Priority changed to ${patch.priority} by ${actor}.`)
+    }
+
+    if (patch.status !== undefined && patch.status !== prev.status) {
+      messages.push(`Status changed to ${patch.status} by ${actor}.`)
+    }
+
+    for (const content of messages) {
+      const created = await addComment({
+        ticketId: Number(prev.id),
+        authorId: auth.currentUser?.id,
+        content,
+        isSystem: true,
+        createdAt: new Date().toISOString(),
+      })
+      comments.value.push(created)
+    }
+  }
+
+  async function handleTicketUpdate(patch: Partial<Ticket>) {
+    if (!ticket.value) return
+    const prev = { ...ticket.value }
+    try {
+      const updated = await updateTicket(ticket.value.id, patch)
+      ticket.value = updated
+      await logSystemMessages(prev, patch)
+    } catch {
+      showToast('Failed to update ticket', 'error')
+    }
+  }
 
   async function handleClaim() {
-  if (!auth.currentUser) return
-  await handleTicketUpdate({
-    assignedToId: auth.currentUser.id,
-    status: ticket.value?.status === 'OPEN' ? 'IN_PROGRESS' : ticket.value?.status,
-  })
-}
+    if (!auth.currentUser) return
+    await handleTicketUpdate({
+      assignedToId: auth.currentUser.id,
+      status: ticket.value?.status === 'OPEN' ? 'IN_PROGRESS' : ticket.value?.status,
+    })
+  }
+
+  async function handleConfirmDeleteComment() {
+    if (!commentToDelete.value) return
+    const target = commentToDelete.value
+    commentToDelete.value = null
+    try {
+      await deleteComment(target.id)
+      comments.value = comments.value.filter((c) => String(c.id) !== String(target.id))
+      showToast('Comment deleted', 'success')
+    } catch {
+      showToast('Failed to delete comment', 'error')
+    }
+  }
+
+  async function handleConfirmDeleteTicket() {
+    if (!ticket.value) return
+    showDeleteTicketConfirm.value = false
+    try {
+      await deleteTicket(ticket.value.id)
+      showToast('Ticket deleted', 'success')
+      router.push('/queue')
+    } catch {
+      showToast('Failed to delete ticket', 'error')
+    }
+  }
 </script>
 <template>
   <div class="detail-page">
@@ -116,9 +202,24 @@
         <div class="card">
           <h3>Discussion</h3>
           <div v-if="comments.length === 0">No comments yet.</div>
-          <div v-for="c in comments" :key="c.id" class="comment">
-            <strong v-if="!c.isSystem">{{ getUserName(users, c.authorId) }}:</strong>
-            <span>{{ c.content }}</span>
+          <div
+            v-for="c in comments"
+            :key="c.id"
+            class="comment"
+            :class="{ 'system-comment': c.isSystem }"
+          >
+            <div class="comment-content">
+              <strong v-if="!c.isSystem">{{ getUserName(users, c.authorId) }}:</strong>
+              <span>{{ c.content }}</span>
+            </div>
+            <button
+              v-if="isAdmin && !c.isSystem"
+              type="button"
+              class="btn-delete-comment"
+              @click="commentToDelete = c"
+            >
+              Delete
+            </button>
           </div>
 
           <div v-if="canPostComment(ticket)">
@@ -158,9 +259,37 @@
         <select :value="ticket.categoryId" @change="handleTicketUpdate({ categoryId: Number(($event.target as HTMLSelectElement).value) })">
           <option v-for="cat in categories" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
         </select>
+
+        <button
+          v-if="isAdmin"
+          type="button"
+          class="btn-delete-ticket"
+          @click="showDeleteTicketConfirm = true"
+        >
+          Delete Ticket
+        </button>
       </aside>
     </div>
 
+    <ConfirmModal
+      :open="Boolean(commentToDelete)"
+      title="Delete Comment"
+      message="Are you sure you want to permanently delete this comment?"
+      confirm-label="Delete"
+      :danger="true"
+      @confirm="handleConfirmDeleteComment"
+      @cancel="commentToDelete = null"
+    />
+
+    <ConfirmModal
+      :open="showDeleteTicketConfirm"
+      title="Delete Ticket"
+      message="Are you sure you want to permanently delete this ticket and its discussion?"
+      confirm-label="Delete Ticket"
+      :danger="true"
+      @confirm="handleConfirmDeleteTicket"
+      @cancel="showDeleteTicketConfirm = false"
+    />
   </div>
 </template>
 
@@ -243,7 +372,37 @@
   font-size: var(--text-sm);
   color: var(--text);
   display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.comment-content {
+  display: flex;
   gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.comment.system-comment {
+  justify-content: center;
+  background-color: transparent;
+  border-style: dashed;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  padding: 0.45rem 0.75rem;
+}
+
+.card .btn-delete-comment {
+  margin-top: 0;
+  padding: 0.25rem 0.5rem;
+  background-color: transparent;
+  color: var(--danger);
+  font-size: var(--text-xs);
+  font-weight: 500;
+}
+
+.card .btn-delete-comment:hover {
+  background-color: var(--danger-bg);
 }
 
 .card textarea {
@@ -307,5 +466,14 @@
 
 .sidebar button:hover {
   background-color: var(--success-text);
+}
+
+.sidebar .btn-delete-ticket {
+  margin-top: 0.75rem;
+  background-color: var(--danger);
+}
+
+.sidebar .btn-delete-ticket:hover {
+  background-color: var(--danger-text);
 }
 </style>

@@ -1,16 +1,18 @@
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue'
-import { getCategories, getTickets } from '@/services/api'
+import { ref, onMounted, computed, watch } from 'vue'
+import { getCategories, getTickets, getUsers } from '@/services/api'
 import type { Ticket, TicketStatus } from '@/Data/Ticket'
 import type { Category } from '@/Data/Categories'
+import type { User } from '@/Data/User'
 import { useAuthStore } from '@/stores/auth'
-import { getCategoryName, getUserName } from '@/utils/lookups'
+import { getCategoryName } from '@/utils/lookups'
 import { useRouter} from 'vue-router'
 import PriorityBadge from '@/components/PriorityBadge.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
   
 const tickets = ref<Ticket[]>([]);
 const categories = ref<Category[]>([]);
+const users = ref<User[]>([]);
 const isloading = ref(true);
 const errorMessage = ref('');
 const auth = useAuthStore();
@@ -22,18 +24,19 @@ const priorityFilter = ref('')
 const categoryFilter = ref('')
 const currentPage = ref(1)
 const pageSize = 10;
-const activeToggle = ref<'Active' | 'Completed'>('Active')
-const activeStages: TicketStatus[] = ['OPEN', 'IN_PROGRESS']
-const completedStages: TicketStatus[] = ['RESOLVED', 'CLOSED', 'CANCELLED']
+const activeToggle = ref<'All' | 'Active' | 'Completed'>('Active')
+const activeStages: TicketStatus[] = ['OPEN', 'IN_PROGRESS', 'RESOLVED']
+const completedStages: TicketStatus[] = ['CLOSED', 'CANCELLED']
 
-function setToggle(toggle: 'Active' | 'Completed') {
+function setToggle(toggle: 'All' | 'Active' | 'Completed') {
   activeToggle.value = toggle
   statusFilter.value = ''
   currentPage.value = 1
 }
-const availableStages = computed(() =>
-  activeToggle.value === 'Active' ? activeStages : completedStages,
-)
+const availableStages = computed(() => {
+  if (activeToggle.value === 'All') return [...activeStages, ...completedStages]
+  return activeToggle.value === 'Active' ? activeStages : completedStages
+})
 const filteredTickets = computed(() => {
   const q = search.value.trim().toLowerCase()
   return tickets.value.filter((t) => {
@@ -60,6 +63,16 @@ function resetFilters() {
   categoryFilter.value = ''
   currentPage.value = 1
 }
+watch([search, statusFilter, priorityFilter, categoryFilter], () => {
+  currentPage.value = 1
+})
+
+function getAssigneeName(assignedToId?: number | string): string | null {
+  if (assignedToId === undefined || assignedToId === null || assignedToId === '') return null
+  const found = users.value.find((u) => String(u.id) === String(assignedToId))
+  return found ? found.username : `User #${assignedToId}`
+}
+
 const paginatedTickets = computed(() => {
   const start = (currentPage.value - 1) * pageSize
   return filteredTickets.value.slice(start, start + pageSize)
@@ -69,8 +82,14 @@ async function loadingData(){
   isloading.value = true;
   errorMessage.value = '';
   try{
-    tickets.value = await getTickets();
-    categories.value = await getCategories();
+    const [tList, cList, uList] = await Promise.all([
+      getTickets(),
+      getCategories(),
+      getUsers(),
+    ]);
+    tickets.value = tList;
+    categories.value = cList;
+    users.value = uList;
   }
   catch {
     errorMessage.value = 'Failed to load your tickets. Is the server running?'
@@ -88,6 +107,7 @@ async function loadingData(){
     <div class="page-header">
       <h2>Ticket Queue</h2>
       <div class="toggle-group">
+        <button type="button" :class="{ active: activeToggle === 'All' }" @click="setToggle('All')">All</button>
         <button type="button" :class="{ active: activeToggle === 'Active' }" @click="setToggle('Active')">Active</button>
         <button type="button" :class="{ active: activeToggle === 'Completed' }" @click="setToggle('Completed')">Completed</button>
       </div>
@@ -133,6 +153,7 @@ async function loadingData(){
             <th>Title</th>
             <th>Priority</th>
             <th>Status</th>
+            <th>Assigned To</th>
             <th>Category</th>
           </tr>
         </thead>
@@ -142,6 +163,10 @@ async function loadingData(){
             <td>{{ t.title }}</td>
             <td><PriorityBadge :priority="t.priority" /></td>
             <td><StatusBadge :status="t.status" /></td>
+            <td>
+              <span v-if="getAssigneeName(t.assignedToId)">{{ getAssigneeName(t.assignedToId) }}</span>
+              <span v-else class="unassigned">Unassigned</span>
+            </td>
             <td>{{ getCategoryName(categories, t.categoryId) }}</td>
           </tr>
         </tbody>
@@ -351,5 +376,10 @@ tbody tr:hover {
 .pagination button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.unassigned {
+  color: var(--text-muted);
+  font-style: italic;
 }
 </style>

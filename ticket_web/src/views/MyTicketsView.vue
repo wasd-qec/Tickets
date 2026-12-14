@@ -21,19 +21,22 @@
   const isloading = ref(true);
   const errorMessage = ref('');
   
-  const myTickets = computed(()=>{
-    const currentID = auth.currentUser?.id
-    if(!currentID) return []
-    if (activeTab.value === 'closed'){
-      return tickets.value.filter((t)=>
-    t.status==='OPEN'||t.status==='IN_PROGRESS')
-    }
-    if (activeTab.value === 'closed') {
-    return myTickets.value.filter((t) => ['RESOLVED', 'CLOSED', 'CANCELLED'].includes(t.status))
+const myTickets = computed(() => {
+  const currentID = auth.currentUser?.id
+  if (!currentID) return []
+
+  const ownTickets = tickets.value.filter(
+    (t) => Number(t.authorId) === Number(currentID),
+  )
+
+  if (activeTab.value === 'open') {
+    return ownTickets.filter((t) =>
+      ['OPEN', 'IN_PROGRESS', 'RESOLVED'].includes(t.status),
+    )
   }
   if (activeTab.value === 'closed') {
     return ownTickets.filter((t) =>
-      ['RESOLVED', 'CLOSED', 'CANCELLED'].includes(t.status),
+      ['CLOSED', 'CANCELLED'].includes(t.status),
     )
   }
   return ownTickets

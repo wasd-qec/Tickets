@@ -48,8 +48,12 @@ onMounted(() => {
 })
 
 function getUsageCount(cat: Category): number {
-  if (cat._count?.tickets !== undefined) return cat._count.tickets
-  return tickets.value.filter((t) => String(t.categoryId) === String(cat.id)).length
+  return tickets.value.filter(
+    (t) =>
+      String(t.categoryId) === String(cat.id) &&
+      t.status !== 'CLOSED' &&
+      t.status !== 'CANCELLED',
+  ).length
 }
 
 function openCreateModal() {
