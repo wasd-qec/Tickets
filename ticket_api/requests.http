@@ -1,0 +1,157 @@
+@baseUrl = http://localhost:3000/api
+
+### Categories: List all (200)
+GET {{baseUrl}}/categories
+
+### Categories: Get one (200)
+GET {{baseUrl}}/categories/1
+
+### Categories: Create (201)
+# @name createCategory
+POST {{baseUrl}}/categories
+Content-Type: application/json
+
+{
+  "name": "TestCat",
+  "description": "Temporary test category"
+}
+
+### Categories: Create duplicate (409 Conflict)
+POST {{baseUrl}}/categories
+Content-Type: application/json
+
+{
+  "name": "TestCat"
+}
+
+### Categories: Update created (200)
+PATCH {{baseUrl}}/categories/{{createCategory.response.body.id}}
+Content-Type: application/json
+
+{
+  "name": "TestCat Updated"
+}
+
+### Categories: Delete category with tickets (409 Conflict)
+DELETE {{baseUrl}}/categories/1
+
+### Categories: Delete created (204 No Content)
+DELETE {{baseUrl}}/categories/{{createCategory.response.body.id}}
+
+### Users: List all (200)
+GET {{baseUrl}}/users
+
+### Users: Get one (200)
+GET {{baseUrl}}/users/1
+
+### Users: Create (201)
+# @name createUser
+POST {{baseUrl}}/users
+Content-Type: application/json
+
+{
+  "username": "test_user_1",
+  "password": "password123",
+  "role": "CLIENT"
+}
+
+### Users: Update created (200)
+PATCH {{baseUrl}}/users/{{createUser.response.body.id}}
+Content-Type: application/json
+
+{
+  "role": "TECHNICIAN"
+}
+
+### Users: Delete created (204 No Content)
+DELETE {{baseUrl}}/users/{{createUser.response.body.id}}
+
+### Tickets: List all (200)
+GET {{baseUrl}}/tickets
+
+### Tickets: Filter, search, and paginate (200)
+GET {{baseUrl}}/tickets?status=OPEN&search=Wi-Fi&page=1&limit=10
+
+### Tickets: Get one (200)
+GET {{baseUrl}}/tickets/1
+
+### Tickets: Get missing (404 Not Found)
+GET {{baseUrl}}/tickets/999999
+
+### Tickets: Create (201)
+# @name createTicket
+POST {{baseUrl}}/tickets
+Content-Type: application/json
+
+{
+  "title": "Test ticket from requests.http",
+  "description": "Verifying ticket creation",
+  "priority": "HIGH",
+  "categoryId": 1,
+  "authorId": 1
+}
+
+### Tickets: Invalid body (400 Bad Request)
+POST {{baseUrl}}/tickets
+Content-Type: application/json
+
+{}
+
+### Tickets: Update status, priority, and assignee (200 + creates system comments)
+PATCH {{baseUrl}}/tickets/{{createTicket.response.body.id}}
+Content-Type: application/json
+
+{
+  "status": "IN_PROGRESS",
+  "priority": "LOW",
+  "assignedToId": 3
+}
+
+### Tickets: Unassign ticket (200 + creates system comment)
+PATCH {{baseUrl}}/tickets/{{createTicket.response.body.id}}
+Content-Type: application/json
+
+{
+  "assignedToId": null
+}
+
+### Tickets: Close created ticket (200 + sets closedAt)
+PATCH {{baseUrl}}/tickets/{{createTicket.response.body.id}}
+Content-Type: application/json
+
+{
+  "status": "CLOSED"
+}
+
+### Comments: List by ticket (200)
+GET {{baseUrl}}/comments?ticketId=1
+
+### Comments: Create on active ticket (201)
+# @name createComment
+POST {{baseUrl}}/comments
+Content-Type: application/json
+
+{
+  "ticketId": 1,
+  "authorId": 1,
+  "content": "Testing comment endpoint"
+}
+
+### Comments: Create on closed ticket (400 Bad Request)
+POST {{baseUrl}}/comments
+Content-Type: application/json
+
+{
+  "ticketId": {{createTicket.response.body.id}},
+  "authorId": 1,
+  "content": "Should fail on closed ticket"
+}
+
+### Comments: Delete created non-system comment (204 No Content)
+DELETE {{baseUrl}}/comments/{{createComment.response.body.id}}
+
+### Comments: Delete system comment (400 Bad Request - seeded system comment id 2)
+DELETE {{baseUrl}}/comments/2
+
+### Tickets: Delete created ticket (204 No Content)
+DELETE {{baseUrl}}/tickets/{{createTicket.response.body.id}}
