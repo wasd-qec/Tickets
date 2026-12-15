@@ -1,35 +1,49 @@
-# compiled output
-/dist
-/node_modules
-/build
+# Compiled output & dependencies
+node_modules/
+dist/
+dist-ssr/
+build/
 
-# TypeScript build cache
+# TypeScript & linter caches
 *.tsbuildinfo
+.eslintcache
 
 # Logs
-logs
+logs/
 *.log
 npm-debug.log*
-pnpm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+pnpm-debug.log*
 lerna-debug.log*
 
 # OS
 .DS_Store
+Thumbs.db
 
-# Tests
-/coverage
-/.nyc_output
+# Tests & coverage
+coverage/
+.nyc_output/
+__screenshots__/
+cypress/videos/
+cypress/screenshots/
+
+# Vite
+*.timestamp-*-*.mjs
 
 # IDEs and editors
-/.idea
+.idea/
 .project
 .classpath
 .c9/
 *.launch
 .settings/
 *.sublime-workspace
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
 
 # IDE - VSCode
 .vscode/*
@@ -38,22 +52,21 @@ lerna-debug.log*
 !.vscode/launch.json
 !.vscode/extensions.json
 
-# dotenv environment variable files
+# Environment variables & local files
 .env
+.env.local
 .env.development.local
 .env.test.local
 .env.production.local
-.env.local
+*.local
 
-# temp directory
-.temp
-.tmp
-
-# Runtime data
-pids
+# Temp & runtime data
+.temp/
+.tmp/
+pids/
 *.pid
 *.seed
 *.pid.lock
 
-# Diagnostic reports (https://nodejs.org/api/report.html)
+# Diagnostic reports
 report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
