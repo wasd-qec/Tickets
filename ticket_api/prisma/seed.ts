@@ -1,22 +1,24 @@
 import 'dotenv/config';
+import bcrypt from 'bcrypt';
 import { PrismaClient, Role, TicketPriority, TicketStatus } from '@prisma/client';
 
 const prisma = new PrismaClient();
 
 async function main() {
+  const passwordHash = await bcrypt.hash('123', 10);
   const usersData = [
-    { username: 'client', passwordHash: '123', role: Role.CLIENT },
-    { username: 'client2', passwordHash: '123', role: Role.CLIENT },
-    { username: 'tech', passwordHash: '123', role: Role.TECHNICIAN },
-    { username: 'tech2', passwordHash: '123', role: Role.TECHNICIAN },
-    { username: 'admin', passwordHash: '123', role: Role.ADMIN },
+    { username: 'client', passwordHash, role: Role.CLIENT },
+    { username: 'client2', passwordHash, role: Role.CLIENT },
+    { username: 'tech', passwordHash, role: Role.TECHNICIAN },
+    { username: 'tech2', passwordHash, role: Role.TECHNICIAN },
+    { username: 'admin', passwordHash, role: Role.ADMIN },
   ];
 
   const users: Record<string, number> = {};
   for (const u of usersData) {
     const saved = await prisma.user.upsert({
       where: { username: u.username },
-      update: {},
+      update: { passwordHash: u.passwordHash },
       create: u,
     });
     users[u.username] = saved.id;

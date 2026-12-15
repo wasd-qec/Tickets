@@ -4,6 +4,7 @@ import {
     Injectable,
     NotFoundException,
 } from '@nestjs/common';
+import bcrypt from 'bcrypt';
 import { CreateUserDto } from './dto/create-user.dto.js';
 import { UpdateUserDto } from './dto/update-user.dto.js';
 import { Role, type User } from '@prisma/client';
@@ -31,11 +32,12 @@ export class UsersService {
         }
         return user;
     }
-    create(dto: CreateUserDto) {
+    async create(dto: CreateUserDto) {
+        const passwordHash = await bcrypt.hash(dto.password, 10);
         return this.prisma.user.create({
             data: {
                 username: dto.username.trim(),
-                passwordHash: dto.password,
+                passwordHash,
                 role: dto.role,
             },
             select: USER_SELECT,
