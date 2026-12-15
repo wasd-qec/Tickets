@@ -40,9 +40,7 @@ async function handleSubmit(){
       title: title.value.trim(),
       description: description.value.trim(),
       priority: priority.value,
-      status: 'OPEN',
       categoryId: Number(selectedCategoryId.value),
-      authorId: auth.currentUser.id,
     })
     router.push(`/tickets/${created.id}`)
   } catch {

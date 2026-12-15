@@ -1,16 +1,17 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { createUser, getUsers } from '@/services/api'
+import { useAuthStore } from '@/stores/auth'
 
 const username = ref("")
 const password = ref("")
 const router = useRouter()
+const auth = useAuthStore()
 const errorMessage = ref('')
 const isLoading = ref(false)
 
 async function SubmitRegistration() {
-
+  errorMessage.value = ''
   const user = username.value.trim()
   const pass = password.value
 
@@ -28,27 +29,13 @@ async function SubmitRegistration() {
   }
 
   try {
-    isLoading.value = true;
-    const users = await getUsers();
-    const match = users.find((u)=>user===u.username);
-    if(match){
-      errorMessage.value = 'user name already exist';
-      return;
-    }
-    
-    await createUser({
-      username: user,
-      password: pass,
-      role: 'CLIENT',
-    })
-    
-    alert('Registration successful! Please log in.')
-    router.push('/login')
+    isLoading.value = true
+    await auth.register(user, pass)
+    router.push(auth.homeRoute)
   } catch (error) {
-    alert('Failed to register. Is the server running?')
-  }
-  finally{
-    isLoading.value=false;
+    errorMessage.value = error instanceof Error ? error.message : 'Failed to register.'
+  } finally {
+    isLoading.value = false
   }
 }
 </script>

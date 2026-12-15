@@ -2,7 +2,6 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import { getUsers } from '@/services/api'
 
 const username = ref('')
 const password = ref('')
@@ -19,16 +18,16 @@ async function handleLogin() {
     return
   }
 
-   try {
+  try {
     isLoading.value = true
-    const user = await auth.login(username.value)
+    const user = await auth.login(username.value, password.value)
     if (!user) {
-      errorMessage.value = 'User not found. Try: client, tech, or admin'
+      errorMessage.value = 'Invalid username or password.'
       return
     }
     router.push(auth.homeRoute)
   } catch {
-    errorMessage.value = 'Failed to connect to the server. Is json-server running?'
+    errorMessage.value = 'Failed to connect to the server.'
   } finally {
     isLoading.value = false
   }

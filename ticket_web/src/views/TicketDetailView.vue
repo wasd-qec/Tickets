@@ -2,12 +2,11 @@
   import type { Ticket } from '@/Data/Ticket';
   import type { Category } from '@/Data/Categories';
   import type { Comment } from '@/Data/Comment';
-  import type { User } from '@/Data/User';
   import {ref, computed, onMounted} from 'vue';
   import {useRouter, useRoute} from 'vue-router';
   import { useAuthStore } from '@/stores/auth';
-  import { getCategoryName, getUserName } from '@/utils/lookups';
-  import { getTicketById, getCommentsByTicket, getCategories, getUsers, addComment, deleteComment, deleteTicket, updateTicket } from '@/services/api'
+  import { getCategoryName } from '@/utils/lookups';
+  import { getTicketById, getCommentsByTicket, getCategories, addComment, deleteComment, deleteTicket, updateTicket } from '@/services/api'
   import { useToast } from '@/composables/useToast';
   import ConfirmModal from '@/components/ConfirmModal.vue';
 
@@ -23,7 +22,6 @@
   const newComment = ref('');
   const errorMessage = ref('');
   const isloading = ref(true);
-  const users = ref<User[]>([]);
   const isForbidden = ref(false);
   const commentToDelete = ref<Comment | null>(null);
   const showDeleteTicketConfirm = ref(false);
@@ -34,11 +32,10 @@
     errorMessage.value='';
     isForbidden.value=false;
     try{
-      const [tData, cData, catData, uData] = await Promise.all([
+      const [tData, cData, catData] = await Promise.all([
         getTicketById(ticketId),
         getCommentsByTicket(ticketId),
         getCategories(),
-        getUsers(),
       ])
       if (auth.currentUser?.role === 'CLIENT' && Number(tData.authorId) !== Number(auth.currentUser.id)) {
       isForbidden.value = true;
@@ -47,7 +44,6 @@
       ticket.value = tData
       comments.value = cData
       categories.value = catData
-      users.value = uData
   } 
     catch {
     errorMessage.value = 'Failed to load ticket or ticket not found.'
@@ -59,9 +55,6 @@
     onMounted(()=>{
       loadingData();
     })
-  function isStaff(u: User | null): boolean {
-  return u?.role === 'TECHNICIAN' || u?.role === 'ADMIN'
-}
   function canPostComment(ticket: Ticket){
     if (ticket.status === 'CLOSED' || ticket.status === 'CANCELLED'){
       return false;
@@ -73,10 +66,7 @@
     try {
       const created = await addComment({
         ticketId: Number(ticket.value.id),
-        authorId: auth.currentUser.id,
         content: newComment.value.trim(),
-        isSystem: false,
-        createdAt: new Date().toISOString(),
       })
       comments.value.push(created)
       newComment.value = ''
@@ -85,55 +75,12 @@
     }
   }
 
-  async function logSystemMessages(prev: Ticket, patch: Partial<Ticket>) {
-    const actor = auth.currentUser?.username ?? 'Staff'
-    const messages: string[] = []
-
-    if (patch.assignedToId !== undefined && String(patch.assignedToId) !== String(prev.assignedToId ?? '')) {
-      if (!prev.assignedToId && String(patch.assignedToId) === String(auth.currentUser?.id)) {
-        messages.push(`Ticket claimed by ${actor}.`)
-      } else {
-        const assignee = users.value.find((u) => String(u.id) === String(patch.assignedToId))
-        messages.push(
-          assignee
-            ? `Ticket assigned to ${assignee.username} by ${actor}.`
-            : `Ticket unassigned by ${actor}.`,
-        )
-      }
-    }
-
-    if (patch.categoryId !== undefined && String(patch.categoryId) !== String(prev.categoryId)) {
-      const catName = getCategoryName(categories.value, patch.categoryId)
-      messages.push(`Category changed to ${catName} by ${actor}.`)
-    }
-
-    if (patch.priority !== undefined && patch.priority !== prev.priority) {
-      messages.push(`Priority changed to ${patch.priority} by ${actor}.`)
-    }
-
-    if (patch.status !== undefined && patch.status !== prev.status) {
-      messages.push(`Status changed to ${patch.status} by ${actor}.`)
-    }
-
-    for (const content of messages) {
-      const created = await addComment({
-        ticketId: Number(prev.id),
-        authorId: auth.currentUser?.id,
-        content,
-        isSystem: true,
-        createdAt: new Date().toISOString(),
-      })
-      comments.value.push(created)
-    }
-  }
-
   async function handleTicketUpdate(patch: Partial<Ticket>) {
     if (!ticket.value) return
-    const prev = { ...ticket.value }
     try {
       const updated = await updateTicket(ticket.value.id, patch)
       ticket.value = updated
-      await logSystemMessages(prev, patch)
+      comments.value = await getCommentsByTicket(ticket.value.id)
     } catch {
       showToast('Failed to update ticket', 'error')
     }
@@ -195,7 +142,7 @@
 
         <div class="card">
           <h1>#{{ ticket.id }} — {{ ticket.title }}</h1>
-          <p>By {{ getUserName(users, ticket.authorId) }} · {{ getCategoryName(categories, ticket.categoryId) }}</p>
+          <p>By {{ ticket.author?.username ?? `User #${ticket.authorId}` }} · {{ ticket.category?.name ?? getCategoryName(categories, ticket.categoryId) }}</p>
           <p>{{ ticket.description || 'No description provided.' }}</p>
         </div>
         
@@ -209,7 +156,7 @@
             :class="{ 'system-comment': c.isSystem }"
           >
             <div class="comment-content">
-              <strong v-if="!c.isSystem">{{ getUserName(users, c.authorId) }}:</strong>
+              <strong v-if="!c.isSystem">{{ c.author?.username ?? `User #${c.authorId}` }}:</strong>
               <span>{{ c.content }}</span>
             </div>
             <button

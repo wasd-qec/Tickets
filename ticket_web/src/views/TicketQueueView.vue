@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { ref, onMounted, computed, watch } from 'vue'
-import { getCategories, getTickets, getUsers } from '@/services/api'
+import { getCategories, getTickets } from '@/services/api'
 import type { Ticket, TicketStatus } from '@/Data/Ticket'
 import type { Category } from '@/Data/Categories'
-import type { User } from '@/Data/User'
 import { useAuthStore } from '@/stores/auth'
 import { getCategoryName } from '@/utils/lookups'
 import { useRouter} from 'vue-router'
@@ -12,7 +11,6 @@ import StatusBadge from '@/components/StatusBadge.vue'
   
 const tickets = ref<Ticket[]>([]);
 const categories = ref<Category[]>([]);
-const users = ref<User[]>([]);
 const isloading = ref(true);
 const errorMessage = ref('');
 const auth = useAuthStore();
@@ -67,12 +65,6 @@ watch([search, statusFilter, priorityFilter, categoryFilter], () => {
   currentPage.value = 1
 })
 
-function getAssigneeName(assignedToId?: number | string): string | null {
-  if (assignedToId === undefined || assignedToId === null || assignedToId === '') return null
-  const found = users.value.find((u) => String(u.id) === String(assignedToId))
-  return found ? found.username : `User #${assignedToId}`
-}
-
 const paginatedTickets = computed(() => {
   const start = (currentPage.value - 1) * pageSize
   return filteredTickets.value.slice(start, start + pageSize)
@@ -82,14 +74,12 @@ async function loadingData(){
   isloading.value = true;
   errorMessage.value = '';
   try{
-    const [tList, cList, uList] = await Promise.all([
+    const [tList, cList] = await Promise.all([
       getTickets(),
       getCategories(),
-      getUsers(),
     ]);
     tickets.value = tList;
     categories.value = cList;
-    users.value = uList;
   }
   catch {
     errorMessage.value = 'Failed to load your tickets. Is the server running?'
@@ -164,10 +154,10 @@ async function loadingData(){
             <td><PriorityBadge :priority="t.priority" /></td>
             <td><StatusBadge :status="t.status" /></td>
             <td>
-              <span v-if="getAssigneeName(t.assignedToId)">{{ getAssigneeName(t.assignedToId) }}</span>
+              <span v-if="t.assignedTo?.username">{{ t.assignedTo.username }}</span>
               <span v-else class="unassigned">Unassigned</span>
             </td>
-            <td>{{ getCategoryName(categories, t.categoryId) }}</td>
+            <td>{{ t.category?.name ?? getCategoryName(categories, t.categoryId) }}</td>
           </tr>
         </tbody>
       </table>

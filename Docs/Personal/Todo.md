@@ -1,9 +1,28 @@
-
 Todo:
 
-- ticket queue should have an all status
-- implement the system comment
-- assignto column in the ticket q view
-- delete ticket and comments for admin users
-- Completed tickets will not be count toward the categories count
-  - should add resolve into active cuz the chat is still open with design desicion that tech will manully close it
+- review how the auth works
+  - `ticket_api/src/auth/current-user.decorator.ts` -> `CurrentUser`
+  - `ticket_api/src/auth/jwt-auth.guard.ts` -> `JwtAuthGuard.canActivate`
+  - `ticket_api/src/auth/auth.module.ts` -> `AuthModule`
+  - `ticket_api/src/auth/auth.controller.ts` -> `AuthController` (`register`, `login`, `me`)
+  - `ticket_api/src/auth/auth.service.ts` -> `AuthService` (`register`, `login`, `me`, `signToken`)
+- Look at how role guard & ownership checks work
+  - `ticket_api/src/auth/roles.decorator.ts` -> `Roles`
+  - `ticket_api/src/auth/roles.guard.ts` -> `RolesGuard.canActivate`
+  - `ticket_api/src/categories/categories.controller.ts` -> `CategoriesController` (`create`, `update`, `remove`)
+  - `ticket_api/src/users/users.controller.ts` -> `UsersController` (`findAll`, `findOne`, `create`, `update`, `remove`)
+  - `ticket_api/src/users/users.service.ts` -> `UsersService.remove`
+  - `ticket_api/src/comments/comments.controller.ts` -> `CommentsController` (`findByTicket`, `create`, `remove`)
+  - `ticket_api/src/comments/comments.service.ts` -> `CommentsService` (`assertTicketAccess`, `findByTicket`, `create`)
+  - `ticket_api/src/tickets/tickets.controller.ts` -> `TicketsController` (`findAll`, `findOne`, `create`, `update`, `remove`)
+  - `ticket_api/src/tickets/tickets.service.ts` -> `TicketsService` (`findAll`, `findOne`, `create`, `update`)
+- when login, what happens on the frontend and what happens at backend
+  - Frontend:
+    - `ticket_web/src/views/LoginView.vue` -> `handleLogin`
+    - `ticket_web/src/stores/auth.ts` -> `login`, `initAuth`, `clearUser`
+    - `ticket_web/src/services/api.ts` -> `loginApi`, `getMeApi`, `request`
+    - `ticket_web/src/main.ts` -> `bootstrap`
+  - Backend:
+    - `ticket_api/src/auth/auth.controller.ts` -> `login`, `me`
+    - `ticket_api/src/auth/auth.service.ts` -> `login`, `me`, `signToken`
+    - `ticket_api/src/auth/jwt-auth.guard.ts` -> `JwtAuthGuard.canActivate`

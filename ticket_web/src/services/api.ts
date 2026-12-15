@@ -3,19 +3,38 @@ import type { Category } from '@/Data/Categories'
 import type { Ticket } from '@/Data/Ticket'
 import type { Comment } from '@/Data/Comment'
 
-const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000'
+const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api'
+const TOKEN_KEY = 'helpdesk_token'
+
+export interface AuthResponse {
+  accessToken: string
+  user: User
+}
 
 export async function request<T>(endpoint: string, options?: RequestInit): Promise<T> {
+  const token = localStorage.getItem(TOKEN_KEY)
   const response = await fetch(`${BASE_URL}${endpoint}`, {
+    ...options,
     headers: {
       'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...options?.headers,
     },
-    ...options,
   })
 
   if (!response.ok) {
-    throw new Error(`API error: ${response.status} ${response.statusText}`)
+    let message = `API error: ${response.status} ${response.statusText}`
+    try {
+      const errBody = (await response.json()) as { message?: string | string[] }
+      if (Array.isArray(errBody.message)) {
+        message = errBody.message.join(', ')
+      } else if (errBody.message) {
+        message = errBody.message
+      }
+    } catch {
+      // ignore non-JSON error body
+    }
+    throw new Error(message)
   }
 
   if (response.status === 204) {
@@ -26,13 +45,18 @@ export async function request<T>(endpoint: string, options?: RequestInit): Promi
   return (text ? JSON.parse(text) : undefined) as T
 }
 
-export async function getNextId(endpoint: string): Promise<number> {
-  const items = await request<any[]>(endpoint)
-  const numericIds = items
-    .map(item => Number(item.id))
-    .filter(id => !isNaN(id))
-  return numericIds.length > 0 ? Math.max(...numericIds) + 1 : items.length + 1
-}
+// Auth API
+export const loginApi = (username: string, password: string) =>
+  request<AuthResponse>('/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ username, password }),
+  })
+export const registerApi = (username: string, password: string) =>
+  request<AuthResponse>('/auth/register', {
+    method: 'POST',
+    body: JSON.stringify({ username, password }),
+  })
+export const getMeApi = () => request<User>('/auth/me')
 
 // User API
 export const getUsers = () => request<User[]>('/users')
