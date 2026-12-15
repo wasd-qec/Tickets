@@ -6,6 +6,7 @@ import { PrismaExceptionFilter } from './common/filters/prisma-exception.filter.
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+
   app.setGlobalPrefix('api');
   app.enableCors({
     origin: process.env.CORS_ORIGIN ?? 'http://localhost:5173',
@@ -18,6 +19,7 @@ async function bootstrap() {
     }),
   );
   app.useGlobalFilters(new PrismaExceptionFilter());
+
   await app.listen(process.env.PORT ?? 3000);
 }
 await bootstrap();

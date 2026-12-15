@@ -4,134 +4,113 @@ import { PrismaClient, Role, TicketPriority, TicketStatus } from '@prisma/client
 const prisma = new PrismaClient();
 
 async function main() {
-  const client = await prisma.user.upsert({
-    where: { username: 'client' },
-    update: {},
-    create: { username: 'client', passwordHash: '123', role: Role.CLIENT },
-  });
+  const usersData = [
+    { username: 'client', passwordHash: '123', role: Role.CLIENT },
+    { username: 'client2', passwordHash: '123', role: Role.CLIENT },
+    { username: 'tech', passwordHash: '123', role: Role.TECHNICIAN },
+    { username: 'tech2', passwordHash: '123', role: Role.TECHNICIAN },
+    { username: 'admin', passwordHash: '123', role: Role.ADMIN },
+  ];
 
-  const client2 = await prisma.user.upsert({
-    where: { username: 'client2' },
-    update: {},
-    create: { username: 'client2', passwordHash: '123', role: Role.CLIENT },
-  });
+  const users: Record<string, number> = {};
+  for (const u of usersData) {
+    const saved = await prisma.user.upsert({
+      where: { username: u.username },
+      update: {},
+      create: u,
+    });
+    users[u.username] = saved.id;
+  }
 
-  const tech = await prisma.user.upsert({
-    where: { username: 'tech' },
-    update: {},
-    create: { username: 'tech', passwordHash: '123', role: Role.TECHNICIAN },
-  });
-
-  const tech2 = await prisma.user.upsert({
-    where: { username: 'tech2' },
-    update: {},
-    create: { username: 'tech2', passwordHash: '123', role: Role.TECHNICIAN },
-  });
-
-  const admin = await prisma.user.upsert({
-    where: { username: 'admin' },
-    update: {},
-    create: { username: 'admin', passwordHash: '123', role: Role.ADMIN },
-  });
-
-  const network = await prisma.category.upsert({
-    where: { name: 'Network' },
-    update: {},
-    create: {
+  const categoriesData = [
+    {
       name: 'Network',
-      description: 'Wi-Fi, LAN, VPN, and internet connectivity issues',
+      description: 'Internet, Wi-Fi, switches, and connectivity issues',
     },
-  });
-
-  const hardware = await prisma.category.upsert({
-    where: { name: 'Hardware' },
-    update: {},
-    create: {
+    {
       name: 'Hardware',
-      description: 'Monitors, printers, laptops, and peripherals',
+      description: 'Monitors, keyboards, printers, and workstation components',
     },
-  });
-
-  const software = await prisma.category.upsert({
-    where: { name: 'Software' },
-    update: {},
-    create: {
+    {
       name: 'Software',
-      description: 'Applications, licenses, and OS errors',
+      description: 'Operating system, enterprise tools, and license renewals',
     },
-  });
-
-  const account = await prisma.category.upsert({
-    where: { name: 'Account & Access' },
-    update: {},
-    create: {
+    {
       name: 'Account & Access',
-      description: 'Password resets, MFA, and account lockouts',
+      description: 'Password resets, permissions, and multi-factor auth',
     },
-  });
+  ];
+
+  const categories: Record<string, number> = {};
+  for (const c of categoriesData) {
+    const saved = await prisma.category.upsert({
+      where: { name: c.name },
+      update: {},
+      create: c,
+    });
+    categories[c.name] = saved.id;
+  }
 
   const existingTickets = await prisma.ticket.count();
   if (existingTickets === 0) {
     const t1 = await prisma.ticket.create({
       data: {
         title: 'Cannot connect to campus Wi-Fi',
-        description:
-          'The connection drops constantly every 2 minutes while in the library.',
-        status: TicketStatus.OPEN,
+        description: 'The connection drops constantly every 2 minutes while in the library.',
+        status: TicketStatus.CANCELLED,
         priority: TicketPriority.HIGH,
-        categoryId: network.id,
-        authorId: client.id,
+        categoryId: categories['Network'],
+        authorId: users['client'],
+        assignedToId: users['admin'],
+        closedAt: new Date('2026-03-20T08:30:00Z'),
       },
     });
 
     const t2 = await prisma.ticket.create({
       data: {
-        title: 'External monitor flickering',
-        description:
-          'Secondary external monitor turns black for a second then comes back on.',
+        title: 'Monitor flickering randomly',
+        description: 'Secondary external monitor turns black for a second then comes back on.',
         status: TicketStatus.IN_PROGRESS,
         priority: TicketPriority.MEDIUM,
-        categoryId: hardware.id,
-        authorId: client.id,
-        assignedToId: tech.id,
+        categoryId: categories['Hardware'],
+        authorId: users['client'],
+        assignedToId: users['tech'],
       },
     });
 
     const t3 = await prisma.ticket.create({
       data: {
-        title: 'Adobe Creative Cloud license expired',
-        description:
-          'License expired yesterday, cannot open Adobe suite for design work.',
+        title: 'Need Photoshop license renewal',
+        description: 'License expired yesterday, cannot open Adobe suite for design work.',
         status: TicketStatus.RESOLVED,
         priority: TicketPriority.LOW,
-        categoryId: software.id,
-        authorId: client2.id,
-        assignedToId: tech.id,
-      },
-    });
-
-    const t4 = await prisma.ticket.create({
-      data: {
-        title: 'Locked out of remote VPN',
-        description: 'Locked out of remote VPN after 3 wrong attempts.',
-        status: TicketStatus.CLOSED,
-        priority: TicketPriority.HIGH,
-        categoryId: account.id,
-        authorId: client2.id,
-        assignedToId: tech2.id,
-        closedAt: new Date(),
+        categoryId: categories['Software'],
+        authorId: users['client2'],
+        assignedToId: users['tech'],
       },
     });
 
     await prisma.ticket.create({
       data: {
-        title: 'Printer tray 2 paper jam',
-        description:
-          'Printer tray 2 has paper jammed inside and LED blinking red.',
+        title: 'VPN password reset needed',
+        description: 'Locked out of remote VPN after 3 wrong attempts.',
+        status: TicketStatus.CLOSED,
+        priority: TicketPriority.HIGH,
+        categoryId: categories['Account & Access'],
+        authorId: users['client2'],
+        assignedToId: users['tech2'],
+        closedAt: new Date('2026-03-18T11:20:00Z'),
+      },
+    });
+
+    await prisma.ticket.create({
+      data: {
+        title: 'Printer paper jam in Hall B',
+        description: 'Printer tray 2 has paper jammed inside and LED blinking red.',
         status: TicketStatus.OPEN,
         priority: TicketPriority.MEDIUM,
-        categoryId: hardware.id,
-        authorId: client.id,
+        categoryId: categories['Hardware'],
+        authorId: users['client'],
       },
     });
 
@@ -139,32 +118,32 @@ async function main() {
       data: [
         {
           ticketId: t1.id,
-          authorId: client.id,
-          content: 'Still happening on the 3rd floor.',
+          authorId: users['client'],
+          content: 'Issue went away after restarting my laptop.',
           isSystem: false,
         },
         {
           ticketId: t2.id,
-          authorId: admin.id,
-          content: 'Ticket assigned to tech.',
+          authorId: users['tech'],
+          content: 'Ticket assigned to tech by admin.',
           isSystem: true,
         },
         {
           ticketId: t2.id,
-          authorId: tech.id,
-          content: 'Checking HDMI cable and dock firmware.',
+          authorId: users['tech'],
+          content: 'Please check if the HDMI cable is plugged in firmly or try a different port.',
+          isSystem: false,
+        },
+        {
+          ticketId: t2.id,
+          authorId: users['client'],
+          content: 'I tested another cable and it still flickers occasionally.',
           isSystem: false,
         },
         {
           ticketId: t3.id,
-          authorId: tech.id,
-          content: 'Status changed to RESOLVED.',
-          isSystem: true,
-        },
-        {
-          ticketId: t4.id,
-          authorId: tech2.id,
-          content: 'Status changed to CLOSED.',
+          authorId: users['tech'],
+          content: 'Status changed to RESOLVED. License provisioned via enterprise portal.',
           isSystem: true,
         },
       ],
@@ -173,9 +152,9 @@ async function main() {
 }
 
 main()
-  .catch((error) => {
-    console.error(error);
-    process.exitCode = 1;
+  .catch((err) => {
+    console.error(err);
+    process.exit(1);
   })
   .finally(async () => {
     await prisma.$disconnect();
