@@ -1,6 +1,6 @@
 export type Role = 'CLIENT' | 'TECHNICIAN' | 'ADMIN'
 export interface User {
-    id: number | string
+    id: number
     username: string
     role: Role
     createdAt?: string

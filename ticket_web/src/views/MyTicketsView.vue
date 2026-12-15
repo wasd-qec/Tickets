@@ -3,7 +3,6 @@
   import type {Ticket} from '@/Data/Ticket'
   import { useRouter } from 'vue-router'
   import { getTickets, getCategories} from '@/services/api'
-  import type { Category } from '@/Data/Categories'
   import StatusBadge from '@/components/StatusBadge.vue'
   import PriorityBadge from '@/components/PriorityBadge.vue'
   import { useAuthStore } from '@/stores/auth'
@@ -16,8 +15,9 @@
   const router = useRouter();
   const auth = useAuthStore();
 
+  const activeTab = ref<'all'|'open'|'closed'>('all');
   const categories = ref<Category[]>([]);
-  const ticket = ref<Ticket[]>([]);
+  const tickets = ref<Ticket[]>([]);
   const isloading = ref(true);
   const errorMessage = ref('');
   
@@ -45,8 +45,8 @@ const myTickets = computed(() => {
     isloading.value= true;
     errorMessage.value=''
     try{
-      const [tlist, clist] = await Promise.all([getTickets()],[getCategories()]);
-      ticket.value=tlist;
+      const [tlist, clist] = await Promise.all([getTickets(),getCategories()]);
+      tickets.value=tlist;
       categories.value=clist;
     }
     catch {

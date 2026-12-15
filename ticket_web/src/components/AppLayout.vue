@@ -58,11 +58,6 @@ const navLinks = computed<NavItem[]>(() => {
 
   return []
 })
-
-function handleLogout() {
-  auth.clearUser()
-  router.push('/login')
-}
 </script>
 
 <template>
