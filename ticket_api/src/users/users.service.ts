@@ -1,6 +1,5 @@
 import {
-    ConflictException,
-    ForbiddenException,
+    BadRequestException,
     Injectable,
     NotFoundException,
 } from '@nestjs/common';
@@ -55,9 +54,11 @@ export class UsersService {
         });
 
     }
-    async remove(id: number): Promise<void> {
-        const User = await this.findOne(id);
-        if (!User) { throw new NotFoundException('User not found'); }
+    async remove(id: number, currentUserId: number): Promise<void> {
+        if (id === currentUserId) {
+            throw new BadRequestException('Cannot delete your own account');
+        }
+        await this.findOne(id);
         await this.prisma.user.delete({ where: { id } });
     }
 }

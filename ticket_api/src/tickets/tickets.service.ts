@@ -1,5 +1,10 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma, TicketStatus } from '@prisma/client';
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { Prisma, Role, TicketStatus } from '@prisma/client';
+import type { AuthUser } from '../auth/jwt-auth.guard.js';
 import { USER_SELECT } from '../common/selects/user-select.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateTicketDto } from './dto/create-ticket.dto.js';
@@ -16,15 +21,17 @@ const TICKET_INCLUDE = {
 export class TicketsService {
   constructor(private readonly prisma: PrismaService) { }
 
-  findAll(query: TicketQueryDto) {
+  findAll(query: TicketQueryDto, user: AuthUser) {
     const search = query.search?.trim();
+    const authorId =
+      user.role === Role.CLIENT ? user.id : query.authorId;
     const where: Prisma.TicketWhereInput = {
       ...(query.status !== undefined ? { status: query.status } : {}),
       ...(query.priority !== undefined ? { priority: query.priority } : {}),
       ...(query.categoryId !== undefined
         ? { categoryId: query.categoryId }
         : {}),
-      ...(query.authorId !== undefined ? { authorId: query.authorId } : {}),
+      ...(authorId !== undefined ? { authorId } : {}),
       ...(query.assignedToId !== undefined
         ? { assignedToId: query.assignedToId }
         : {}),
@@ -50,7 +57,7 @@ export class TicketsService {
     });
   }
 
-  async findOne(id: number) {
+  async findOne(id: number, user?: AuthUser) {
     const ticket = await this.prisma.ticket.findUnique({
       where: { id },
       include: TICKET_INCLUDE,
@@ -58,17 +65,20 @@ export class TicketsService {
     if (!ticket) {
       throw new NotFoundException(`Ticket #${id} not found`);
     }
+    if (user?.role === Role.CLIENT && ticket.authorId !== user.id) {
+      throw new ForbiddenException('You do not have access to this ticket');
+    }
     return ticket;
   }
 
-  async create(dto: CreateTicketDto) {
+  async create(dto: CreateTicketDto, user: AuthUser) {
     const [category, author] = await Promise.all([
       this.prisma.category.findUnique({
         where: { id: dto.categoryId },
         select: { id: true },
       }),
       this.prisma.user.findUnique({
-        where: { id: dto.authorId },
+        where: { id: user.id },
         select: { id: true },
       }),
     ]);
@@ -77,7 +87,7 @@ export class TicketsService {
       throw new NotFoundException(`Category #${dto.categoryId} not found`);
     }
     if (!author) {
-      throw new NotFoundException(`User #${dto.authorId} not found`);
+      throw new NotFoundException(`User #${user.id} not found`);
     }
 
     return this.prisma.ticket.create({
@@ -88,14 +98,43 @@ export class TicketsService {
           : {}),
         ...(dto.priority !== undefined ? { priority: dto.priority } : {}),
         categoryId: dto.categoryId,
-        authorId: dto.authorId,
+        authorId: user.id,
       },
       include: TICKET_INCLUDE,
     });
   }
 
-  async update(id: number, dto: UpdateTicketDto) {
-    const existing = await this.findOne(id);
+  async update(id: number, dto: UpdateTicketDto, user: AuthUser) {
+    const existing = await this.findOne(id, user);
+
+    if (user.role === Role.CLIENT) {
+      const onlyCancelling =
+        dto.status === TicketStatus.CANCELLED &&
+        dto.title === undefined &&
+        dto.description === undefined &&
+        dto.priority === undefined &&
+        dto.categoryId === undefined &&
+        dto.assignedToId === undefined;
+      if (existing.status !== TicketStatus.OPEN || !onlyCancelling) {
+        throw new ForbiddenException(
+          'Clients can only cancel their own OPEN tickets',
+        );
+      }
+    } else if (user.role === Role.TECHNICIAN) {
+      if (
+        existing.assignedToId !== null &&
+        existing.assignedToId !== user.id
+      ) {
+        throw new ForbiddenException(
+          'Ticket is assigned to another technician',
+        );
+      }
+      if (dto.assignedToId !== undefined && dto.assignedToId !== user.id) {
+        throw new ForbiddenException(
+          'Technicians can only claim tickets for themselves',
+        );
+      }
+    }
     const systemMessages: string[] = [];
 
     if (

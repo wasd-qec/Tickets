@@ -5,10 +5,6 @@ export class CreateCommentDto {
   @Min(1)
   ticketId: number;
 
-  @IsInt()
-  @Min(1)
-  authorId: number;
-
   @IsString()
   @IsNotEmpty()
   @MaxLength(5000)

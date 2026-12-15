@@ -1,9 +1,11 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { TicketStatus } from '@prisma/client';
+import { Role, TicketStatus } from '@prisma/client';
+import type { AuthUser } from '../auth/jwt-auth.guard.js';
 import { USER_SELECT } from '../common/selects/user-select.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateCommentDto } from './dto/create-comment.dto.js';
@@ -12,14 +14,29 @@ import { CreateCommentDto } from './dto/create-comment.dto.js';
 export class CommentsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findByTicket(ticketId: number) {
+  private assertTicketAccess(
+    ticket: { authorId: number; assignedToId: number | null },
+    user: AuthUser,
+  ) {
+    if (user.role === Role.CLIENT && ticket.authorId !== user.id) {
+      throw new ForbiddenException('You do not have access to this ticket');
+    }
+    if (user.role === Role.TECHNICIAN && ticket.assignedToId !== user.id) {
+      throw new ForbiddenException(
+        'Technicians can only access comments on assigned tickets',
+      );
+    }
+  }
+
+  async findByTicket(ticketId: number, user: AuthUser) {
     const ticket = await this.prisma.ticket.findUnique({
       where: { id: ticketId },
-      select: { id: true },
+      select: { id: true, authorId: true, assignedToId: true },
     });
     if (!ticket) {
       throw new NotFoundException(`Ticket #${ticketId} not found`);
     }
+    this.assertTicketAccess(ticket, user);
 
     return this.prisma.comment.findMany({
       where: { ticketId },
@@ -28,14 +45,14 @@ export class CommentsService {
     });
   }
 
-  async create(dto: CreateCommentDto) {
+  async create(dto: CreateCommentDto, user: AuthUser) {
     const [ticket, author] = await Promise.all([
       this.prisma.ticket.findUnique({
         where: { id: dto.ticketId },
-        select: { id: true, status: true },
+        select: { id: true, status: true, authorId: true, assignedToId: true },
       }),
       this.prisma.user.findUnique({
-        where: { id: dto.authorId },
+        where: { id: user.id },
         select: { id: true },
       }),
     ]);
@@ -44,8 +61,10 @@ export class CommentsService {
       throw new NotFoundException(`Ticket #${dto.ticketId} not found`);
     }
     if (!author) {
-      throw new NotFoundException(`User #${dto.authorId} not found`);
+      throw new NotFoundException(`User #${user.id} not found`);
     }
+
+    this.assertTicketAccess(ticket, user);
 
     if (
       ticket.status === TicketStatus.CLOSED ||
@@ -59,7 +78,7 @@ export class CommentsService {
     return this.prisma.comment.create({
       data: {
         ticketId: dto.ticketId,
-        authorId: dto.authorId,
+        authorId: user.id,
         content: dto.content.trim(),
         isSystem: false,
       },

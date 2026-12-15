@@ -27,8 +27,4 @@ export class CreateTicketDto {
   @IsInt()
   @Min(1)
   categoryId: number;
-
-  @IsInt()
-  @Min(1)
-  authorId: number;
 }
