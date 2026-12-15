@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 
 const username = ref('')
@@ -53,6 +53,9 @@ async function handleLogin() {
         {{ isLoading ? 'Logging in..' : 'login' }}
       </button>
     </form>
+    <p class="back-link">
+      <RouterLink to="/">← Back to home</RouterLink>
+    </p>
   </div>
 </template>
 
@@ -126,5 +129,20 @@ button:hover:not(:disabled) {
 button:disabled {
   opacity: 0.6;
   cursor: not-allowed;
+}
+
+.back-link {
+  margin: 1rem 0 0;
+  text-align: center;
+  font-size: var(--text-sm);
+}
+
+.back-link a {
+  color: var(--primary);
+  text-decoration: none;
+}
+
+.back-link a:hover {
+  text-decoration: underline;
 }
 </style>

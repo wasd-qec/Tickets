@@ -5,6 +5,7 @@ import { useAuthStore } from '@/stores/auth'
 
 const username = ref("")
 const password = ref("")
+const confirmPassword = ref("")
 const router = useRouter()
 const auth = useAuthStore()
 const errorMessage = ref('')
@@ -25,6 +26,10 @@ async function SubmitRegistration() {
   }
   if (pass.length < 6) {
     errorMessage.value='Password must be at least 6 characters long.'
+    return
+  }
+  if (pass !== confirmPassword.value) {
+    errorMessage.value = 'Passwords do not match.'
     return
   }
 
@@ -48,6 +53,9 @@ async function SubmitRegistration() {
 
       <p class="field-label">Password</p>
       <input v-model="password" type="password" placeholder="Enter your password" />
+
+      <p class="field-label">Confirm Password</p>
+      <input v-model="confirmPassword" type="password" placeholder="Confirm your password" />
       <div v-if="errorMessage" class="error-message">
         {{ errorMessage }}
       </div>
