@@ -12,7 +12,7 @@ import { CreateCommentDto } from './dto/create-comment.dto.js';
 
 @Injectable()
 export class CommentsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) { }
 
   private assertTicketAccess(
     ticket: { authorId: number; assignedToId: number | null },
@@ -27,6 +27,14 @@ export class CommentsService {
       );
     }
   }
+  private assertReadTicketAccess(
+    ticket: { authorId: number; assignedToId: number | null },
+    user: AuthUser,
+  ) {
+    if (user.role === Role.CLIENT && ticket.authorId !== user.id) {
+      throw new ForbiddenException('You do not have access to this ticket');
+    }
+  }
 
   async findByTicket(ticketId: number, user: AuthUser) {
     const ticket = await this.prisma.ticket.findUnique({
@@ -36,7 +44,7 @@ export class CommentsService {
     if (!ticket) {
       throw new NotFoundException(`Ticket #${ticketId} not found`);
     }
-    this.assertTicketAccess(ticket, user);
+    this.assertReadTicketAccess(ticket, user);
 
     return this.prisma.comment.findMany({
       where: { ticketId },

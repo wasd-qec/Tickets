@@ -17,16 +17,28 @@ const TICKET_INCLUDE = {
   assignedTo: { select: USER_SELECT },
 } as const;
 
+const GROUP_STATUSES: Record<'ACTIVE' | 'COMPLETED', TicketStatus[]> = {
+  ACTIVE: [
+    TicketStatus.OPEN,
+    TicketStatus.IN_PROGRESS,
+    TicketStatus.RESOLVED,
+  ],
+  COMPLETED: [TicketStatus.CLOSED, TicketStatus.CANCELLED],
+};
+
 @Injectable()
 export class TicketsService {
   constructor(private readonly prisma: PrismaService) { }
 
-  findAll(query: TicketQueryDto, user: AuthUser) {
+  async findAll(query: TicketQueryDto, user: AuthUser) {
     const search = query.search?.trim();
     const authorId =
       user.role === Role.CLIENT ? user.id : query.authorId;
     const where: Prisma.TicketWhereInput = {
       ...(query.status !== undefined ? { status: query.status } : {}),
+      ...(query.group !== undefined
+        ? { AND: [{ status: { in: GROUP_STATUSES[query.group] } }] }
+        : {}),
       ...(query.priority !== undefined ? { priority: query.priority } : {}),
       ...(query.categoryId !== undefined
         ? { categoryId: query.categoryId }
@@ -45,16 +57,28 @@ export class TicketsService {
         : {}),
     };
 
-    const take = Math.min(query.limit ?? 100, 100);
-    const skip = ((query.page ?? 1) - 1) * take;
+    const page = query.page ?? 1;
+    const limit = Math.min(query.limit ?? 100, 100);
+    const skip = (page - 1) * limit;
 
-    return this.prisma.ticket.findMany({
-      where,
-      orderBy: { updatedAt: 'desc' },
-      include: TICKET_INCLUDE,
-      skip,
-      take,
-    });
+    const [data, total] = await this.prisma.$transaction([
+      this.prisma.ticket.findMany({
+        where,
+        orderBy: { updatedAt: 'desc' },
+        include: TICKET_INCLUDE,
+        skip,
+        take: limit,
+      }),
+      this.prisma.ticket.count({ where }),
+    ]);
+
+    return {
+      data,
+      total,
+      page,
+      limit,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+    };
   }
 
   async findOne(id: number, user?: AuthUser) {

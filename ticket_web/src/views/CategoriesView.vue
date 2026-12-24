@@ -5,17 +5,14 @@ import {
   createCategory,
   updateCategory,
   deleteCategory,
-  getTickets,
 } from '@/services/api'
 import type { Category } from '@/Data/Categories'
-import type { Ticket } from '@/Data/Ticket'
 import { useToast } from '@/composables/useToast'
 import ConfirmModal from '@/components/ConfirmModal.vue'
 
 const { showToast } = useToast()
 
 const categories = ref<Category[]>([])
-const tickets = ref<Ticket[]>([])
 const isLoading = ref(true)
 const errorMessage = ref('')
 
@@ -33,9 +30,7 @@ async function loadData() {
   isLoading.value = true
   errorMessage.value = ''
   try {
-    const [cList, tList] = await Promise.all([getCategories(), getTickets()])
-    categories.value = cList
-    tickets.value = tList
+    categories.value = await getCategories()
   } catch {
     errorMessage.value = 'Failed to load categories. Is the server running?'
   } finally {
@@ -48,12 +43,7 @@ onMounted(() => {
 })
 
 function getUsageCount(cat: Category): number {
-  return tickets.value.filter(
-    (t) =>
-      String(t.categoryId) === String(cat.id) &&
-      t.status !== 'CLOSED' &&
-      t.status !== 'CANCELLED',
-  ).length
+  return cat._count?.tickets ?? 0
 }
 
 function openCreateModal() {
@@ -117,7 +107,10 @@ async function handleSave() {
       })
       const idx = categories.value.findIndex((c) => String(c.id) === String(editingId.value))
       if (idx !== -1) {
-        categories.value[idx] = updated
+        categories.value[idx] = {
+          ...updated,
+          _count: updated._count ?? categories.value[idx]?._count,
+        }
       }
       showToast('Category updated', 'success')
     }

@@ -1,6 +1,7 @@
 import { Type } from 'class-transformer';
 import {
   IsEnum,
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -39,6 +40,10 @@ export class TicketQueryDto {
   @IsOptional()
   @IsString()
   search?: string;
+
+  @IsOptional()
+  @IsIn(['ACTIVE', 'COMPLETED'])
+  group?: 'ACTIVE' | 'COMPLETED';
 
   @IsOptional()
   @Type(() => Number)

@@ -2,13 +2,15 @@
   import type { Ticket } from '@/Data/Ticket';
   import type { Category } from '@/Data/Categories';
   import type { Comment } from '@/Data/Comment';
+  import type { User } from '@/Data/User';
   import {ref, computed, onMounted} from 'vue';
   import {useRouter, useRoute} from 'vue-router';
   import { useAuthStore } from '@/stores/auth';
   import { getCategoryName } from '@/utils/lookups';
-  import { getTicketById, getCommentsByTicket, getCategories, addComment, deleteComment, deleteTicket, updateTicket } from '@/services/api'
+  import { getTicketById, getCommentsByTicket, getCategories, getUsers, addComment, deleteComment, deleteTicket, updateTicket } from '@/services/api'
   import { useToast } from '@/composables/useToast';
   import ConfirmModal from '@/components/ConfirmModal.vue';
+  import RoleBadge from '@/components/RoleBadge.vue';
 
   const route = useRoute();
   const auth = useAuthStore();
@@ -19,23 +21,41 @@
   const ticket = ref<Ticket | null>(null);
   const comments = ref<Comment[]>([]);
   const categories = ref<Category[]>([]);
+  const users = ref<User[]>([]);
   const newComment = ref('');
   const errorMessage = ref('');
   const isloading = ref(true);
   const isForbidden = ref(false);
   const commentToDelete = ref<Comment | null>(null);
   const showDeleteTicketConfirm = ref(false);
+  const showCancelTicketConfirm = ref(false);
   const isAdmin = computed(() => auth.currentUser?.role === 'ADMIN');
+  const technicians = computed(() => users.value.filter((u) => u.role === 'TECHNICIAN'));
+  const isOtherTech = computed(
+    () =>
+      auth.currentUser?.role === 'TECHNICIAN' &&
+      ticket.value?.assignedToId !== null &&
+      ticket.value?.assignedToId !== undefined &&
+      ticket.value.assignedToId !== auth.currentUser.id,
+  );
+  const canStaffAct = computed(() => {
+    if (isAdmin.value) return true;
+    return auth.currentUser?.role === 'TECHNICIAN' && !isOtherTech.value;
+  });
+  const canClientCancel = computed(
+    () => auth.currentUser?.role === 'CLIENT' && ticket.value?.status === 'OPEN',
+  );
 
   async function loadingData(){
     isloading.value=true;
     errorMessage.value='';
     isForbidden.value=false;
     try{
-      const [tData, cData, catData] = await Promise.all([
+      const [tData, cData, catData, uData] = await Promise.all([
         getTicketById(ticketId),
         getCommentsByTicket(ticketId),
         getCategories(),
+        isAdmin.value ? getUsers() : Promise.resolve([] as User[]),
       ])
       if (auth.currentUser?.role === 'CLIENT' && Number(tData.authorId) !== Number(auth.currentUser.id)) {
       isForbidden.value = true;
@@ -44,6 +64,7 @@
       ticket.value = tData
       comments.value = cData
       categories.value = catData
+      users.value = uData
   } 
     catch {
     errorMessage.value = 'Failed to load ticket or ticket not found.'
@@ -57,6 +78,9 @@
     })
   function canPostComment(ticket: Ticket){
     if (ticket.status === 'CLOSED' || ticket.status === 'CANCELLED'){
+      return false;
+    }
+    if (auth.currentUser?.role === 'TECHNICIAN' && ticket.assignedToId !== auth.currentUser.id){
       return false;
     }
     return true;
@@ -107,6 +131,20 @@
     }
   }
 
+  async function handleConfirmCancelTicket() {
+    if (!ticket.value) return
+    showCancelTicketConfirm.value = false
+    await handleTicketUpdate({ status: 'CANCELLED' })
+    showToast('Ticket cancelled', 'success')
+  }
+
+  async function handleAssigneeChange(event: Event) {
+    const raw = (event.target as HTMLSelectElement).value
+    await handleTicketUpdate({
+      assignedToId: raw ? Number(raw) : (null as unknown as number),
+    })
+  }
+
   async function handleConfirmDeleteTicket() {
     if (!ticket.value) return
     showDeleteTicketConfirm.value = false
@@ -140,10 +178,22 @@
       <div class="main-col"> <!-- main col -->
         <button type="button" @click="router.back()">← Back</button>
 
+        <div v-if="isOtherTech" class="view-only-banner">
+          This ticket is assigned to <strong>{{ ticket.assignedTo?.username ?? `User #${ticket.assignedToId}` }}</strong>. You are in view-only mode.
+        </div>
+
         <div class="card">
           <h1>#{{ ticket.id }} — {{ ticket.title }}</h1>
           <p>By {{ ticket.author?.username ?? `User #${ticket.authorId}` }} · {{ ticket.category?.name ?? getCategoryName(categories, ticket.categoryId) }}</p>
           <p>{{ ticket.description || 'No description provided.' }}</p>
+          <button
+            v-if="canClientCancel"
+            type="button"
+            class="btn-delete-ticket"
+            @click="showCancelTicketConfirm = true"
+          >
+            Cancel Ticket
+          </button>
         </div>
         
         <div class="card">
@@ -156,7 +206,11 @@
             :class="{ 'system-comment': c.isSystem }"
           >
             <div class="comment-content">
-              <strong v-if="!c.isSystem">{{ c.author?.username ?? `User #${c.authorId}` }}:</strong>
+              <template v-if="!c.isSystem">
+                <strong>{{ c.author?.username ?? `User #${c.authorId}` }}</strong>
+                <RoleBadge v-if="c.author?.role" :role="c.author.role" />
+                <span>:</span>
+              </template>
               <span>{{ c.content }}</span>
             </div>
             <button
@@ -180,11 +234,21 @@
       <!-- main col -->
 
       <!-- Right: Staff Actions -->
-      <aside v-if="auth.isStaff" class="sidebar card">
+      <aside v-if="canStaffAct" class="sidebar card">
         <h3>Staff Actions</h3>
         <button v-if="!ticket.assignedToId" type="button" @click="handleClaim">
           Claim Ticket
         </button>
+
+        <template v-if="isAdmin">
+          <label>Assignee</label>
+          <select :value="ticket.assignedToId ?? ''" @change="handleAssigneeChange">
+            <option value="">Unassigned</option>
+            <option v-for="tech in technicians" :key="tech.id" :value="tech.id">
+              {{ tech.username }}
+            </option>
+          </select>
+        </template>
 
         <label>Status</label>
         <select :value="ticket.status" @change="handleTicketUpdate({ status: ($event.target as HTMLSelectElement).value as any })">
@@ -226,6 +290,16 @@
       :danger="true"
       @confirm="handleConfirmDeleteComment"
       @cancel="commentToDelete = null"
+    />
+
+    <ConfirmModal
+      :open="showCancelTicketConfirm"
+      title="Cancel Ticket"
+      message="Are you sure you want to cancel this open ticket?"
+      confirm-label="Cancel Ticket"
+      :danger="true"
+      @confirm="handleConfirmCancelTicket"
+      @cancel="showCancelTicketConfirm = false"
     />
 
     <ConfirmModal

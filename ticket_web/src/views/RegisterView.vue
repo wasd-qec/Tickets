@@ -20,12 +20,16 @@ async function SubmitRegistration() {
     errorMessage.value='Please enter both username and password.'
     return
   }
-  if (user.length < 3) {
-    errorMessage.value='Username must be at least 3 characters long.'
+  if (user.length < 3 || user.length > 25) {
+    errorMessage.value = 'Username must be between 3 and 25 characters long.'
     return
   }
-  if (pass.length < 6) {
-    errorMessage.value='Password must be at least 6 characters long.'
+  if (!/^[a-zA-Z0-9_]+$/.test(user)) {
+    errorMessage.value = 'Username can only contain letters, numbers, and underscores.'
+    return
+  }
+  if (pass.length < 6 || pass.length > 25) {
+    errorMessage.value = 'Password must be between 6 and 25 characters long.'
     return
   }
   if (pass !== confirmPassword.value) {

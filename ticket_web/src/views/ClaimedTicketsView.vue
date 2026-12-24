@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useAuthStore } from '@/stores/auth';
-import { getCategories,getTicketById, getTickets } from '@/services/api';
+import { getCategories, getTickets } from '@/services/api';
 import type { Ticket } from '@/Data/Ticket';
 import {computed, onMounted, ref} from 'vue';
 import type { Category } from '@/Data/Categories';
@@ -67,14 +67,15 @@ onMounted(async()=>
       <p>{{ errorMessage }}</p>
       <button type="button" class="btn-primary" @click="loadData">retry</button>
     </div>
+    <div v-else-if="Mytickets.length === 0" class="state-box">No claimed tickets found.</div>
     <div v-else class="ticket-list">
       <div
-        v-for="t in tickets"
+        v-for="t in Mytickets"
         :key="t.id"
         class="ticket-card"
         @click="router.push(`/tickets/${t.id}`)">
         <div class="ticket-title">#{{ t.id }} — {{ t.title }}</div>
-        <div class="ticket-category">{{ getCategoryName(categories, t.categoryId) }}</div>
+        <div class="ticket-category">{{ t.category?.name ??  getCategoryName(categories, t.categoryId) }}</div>
         <div class="ticket-badges">
           <StatusBadge :status="t.status" />
           <PriorityBadge :priority="t.priority" />
