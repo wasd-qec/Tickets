@@ -38,9 +38,12 @@ async function loadData(){
   isLoading.value=true;
   errorMessage.value='';
   try{
-    const [tlist, clist] = await Promise.all([getTickets(),getCategories()]);
-      tickets.value=tlist;
-      categories.value=clist;
+    const [tRes, clist] = await Promise.all([
+      getTickets({ assignedToId: auth.currentUser?.id, limit: 100 }),
+      getCategories(),
+    ]);
+    tickets.value = tRes.data;
+    categories.value = clist;
   }
   catch {
     errorMessage.value = 'Failed to load your tickets. Is the server running?'

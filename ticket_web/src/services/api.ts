@@ -1,6 +1,6 @@
 import type { User } from '@/Data/User'
 import type { Category } from '@/Data/Categories'
-import type { Ticket } from '@/Data/Ticket'
+import type { Ticket, TicketPriority, TicketStatus } from '@/Data/Ticket'
 import type { Comment } from '@/Data/Comment'
 
 const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api'
@@ -79,7 +79,38 @@ export const deleteCategory = (id: number | string) =>
   request<void>(`/categories/${id}`, { method: 'DELETE' })
 
 // Ticket API
-export const getTickets = () => request<Ticket[]>('/tickets')
+export interface TicketQueryParams {
+  status?: TicketStatus
+  priority?: TicketPriority
+  categoryId?: number
+  authorId?: number
+  assignedToId?: number
+  search?: string
+  group?: 'ACTIVE' | 'COMPLETED'
+  page?: number
+  limit?: number
+}
+
+export interface PaginatedTickets {
+  data: Ticket[]
+  total: number
+  page: number
+  limit: number
+  totalPages: number
+}
+
+export const getTickets = (params?: TicketQueryParams) => {
+  const qs = new URLSearchParams()
+  if (params) {
+    for (const [key, value] of Object.entries(params)) {
+      if (value !== undefined && value !== null && value !== '') {
+        qs.set(key, String(value))
+      }
+    }
+  }
+  const query = qs.toString()
+  return request<PaginatedTickets>(query ? `/tickets?${query}` : '/tickets')
+}
 export const getTicketById = (id: number | string) => request<Ticket>(`/tickets/${id}`)
 export const createTicket = (data: Partial<Ticket>) =>
   request<Ticket>('/tickets', { method: 'POST', body: JSON.stringify(data) })

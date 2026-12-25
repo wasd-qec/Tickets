@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, computed, watch } from 'vue'
 import { getCategories, getTickets } from '@/services/api'
-import type { Ticket, TicketStatus } from '@/Data/Ticket'
+import type { Ticket, TicketPriority, TicketStatus } from '@/Data/Ticket'
 import type { Category } from '@/Data/Categories'
 import { useAuthStore } from '@/stores/auth'
 import { getCategoryName } from '@/utils/lookups'
@@ -21,10 +21,12 @@ const statusFilter = ref('')
 const priorityFilter = ref('')
 const categoryFilter = ref('')
 const currentPage = ref(1)
-const pageSize = 10;
+const pageSize = 10
+const totalPages = ref(1)
 const activeToggle = ref<'All' | 'Active' | 'Completed'>('Active')
 const activeStages: TicketStatus[] = ['OPEN', 'IN_PROGRESS', 'RESOLVED']
 const completedStages: TicketStatus[] = ['CLOSED', 'CANCELLED']
+let searchTimer: ReturnType<typeof setTimeout> | undefined
 
 function setToggle(toggle: 'All' | 'Active' | 'Completed') {
   activeToggle.value = toggle
@@ -35,24 +37,7 @@ const availableStages = computed(() => {
   if (activeToggle.value === 'All') return [...activeStages, ...completedStages]
   return activeToggle.value === 'Active' ? activeStages : completedStages
 })
-const filteredTickets = computed(() => {
-  const q = search.value.trim().toLowerCase()
-  return tickets.value.filter((t) => {
-    if (!availableStages.value.includes(t.status)) return false
-    if (statusFilter.value && t.status !== statusFilter.value) return false
-    if (priorityFilter.value && t.priority !== priorityFilter.value) return false
-    if (categoryFilter.value !== '' && String(t.categoryId) !== String(categoryFilter.value)) return false
-    if (q) {
-      const matchTitle = t.title.toLowerCase().includes(q)
-      const matchDesc = t.description?.toLowerCase().includes(q) ?? false
-      if (!matchTitle && !matchDesc) return false
-    }
-    return true
-  })
-})
-const totalPages = computed(() =>
-  Math.max(1, Math.ceil(filteredTickets.value.length / pageSize)),
-)
+
 function resetFilters() {
   search.value = ''
   activeToggle.value = 'Active'
@@ -61,35 +46,71 @@ function resetFilters() {
   categoryFilter.value = ''
   currentPage.value = 1
 }
-watch([search, statusFilter, priorityFilter, categoryFilter], () => {
-  currentPage.value = 1
-})
 
-const paginatedTickets = computed(() => {
-  const start = (currentPage.value - 1) * pageSize
-  return filteredTickets.value.slice(start, start + pageSize)
-})
-async function loadingData(){
+async function fetchTickets() {
   if (!auth.isStaff) return
-  isloading.value = true;
-  errorMessage.value = '';
-  try{
-    const [tList, cList] = await Promise.all([
-      getTickets(),
-      getCategories(),
-    ]);
-    tickets.value = tList;
-    categories.value = cList;
-  }
-  catch {
+  isloading.value = true
+  errorMessage.value = ''
+  try {
+    const res = await getTickets({
+      ...(activeToggle.value === 'Active' ? { group: 'ACTIVE' } : {}),
+      ...(activeToggle.value === 'Completed' ? { group: 'COMPLETED' } : {}),
+      ...(statusFilter.value ? { status: statusFilter.value as TicketStatus } : {}),
+      ...(priorityFilter.value ? { priority: priorityFilter.value as TicketPriority } : {}),
+      ...(categoryFilter.value !== '' ? { categoryId: Number(categoryFilter.value) } : {}),
+      ...(search.value.trim() ? { search: search.value.trim() } : {}),
+      page: currentPage.value,
+      limit: pageSize,
+    })
+    tickets.value = res.data
+    totalPages.value = res.totalPages
+  } catch {
     errorMessage.value = 'Failed to load your tickets. Is the server running?'
   } finally {
     isloading.value = false
   }
 }
-  onMounted(async () => {
-    loadingData();
-  })
+
+async function loadingData() {
+  if (!auth.isStaff) return
+  isloading.value = true
+  errorMessage.value = ''
+  try {
+    const [cList] = await Promise.all([getCategories(), fetchTickets()])
+    categories.value = cList
+  } catch {
+    errorMessage.value = 'Failed to load your tickets. Is the server running?'
+  } finally {
+    isloading.value = false
+  }
+}
+
+watch([activeToggle, statusFilter, priorityFilter, categoryFilter], () => {
+  if (currentPage.value !== 1) {
+    currentPage.value = 1
+    return
+  }
+  fetchTickets()
+})
+
+watch(currentPage, () => {
+  fetchTickets()
+})
+
+watch(search, () => {
+  clearTimeout(searchTimer)
+  searchTimer = setTimeout(() => {
+    if (currentPage.value !== 1) {
+      currentPage.value = 1
+      return
+    }
+    fetchTickets()
+  }, 300)
+})
+
+onMounted(() => {
+  loadingData()
+})
 
 </script>
 <template>
@@ -131,7 +152,7 @@ async function loadingData(){
       <button type="button" class="btn-primary" @click="loadingData">Retry</button>
     </div>
 
-    <div v-else-if="paginatedTickets.length === 0" class="state-box">
+    <div v-else-if="tickets.length === 0" class="state-box">
       <p>No tickets match your filters.</p>
       <button type="button" class="btn-primary" @click="resetFilters">Reset filters</button>
     </div>
@@ -148,7 +169,7 @@ async function loadingData(){
           </tr>
         </thead>
         <tbody>
-          <tr v-for="t in paginatedTickets" :key="t.id" @click="router.push(`/tickets/${t.id}`)">
+          <tr v-for="t in tickets" :key="t.id" @click="router.push(`/tickets/${t.id}`)">
             <td>#{{ t.id }}</td>
             <td>{{ t.title }}</td>
             <td><PriorityBadge :priority="t.priority" /></td>
