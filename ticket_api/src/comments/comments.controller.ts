@@ -11,6 +11,7 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Role } from '@prisma/client';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import { type AuthUser, JwtAuthGuard } from '../auth/jwt-auth.guard.js';
@@ -19,6 +20,8 @@ import { RolesGuard } from '../auth/roles.guard.js';
 import { CommentsService } from './comments.service.js';
 import { CreateCommentDto } from './dto/create-comment.dto.js';
 
+@ApiTags('comments')
+@ApiBearerAuth()
 @Controller('comments')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class CommentsController {

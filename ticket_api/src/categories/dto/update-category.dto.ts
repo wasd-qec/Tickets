@@ -1,3 +1,4 @@
+import { ApiPropertyOptional } from '@nestjs/swagger';
 import {
     IsNotEmpty,
     IsOptional,
@@ -7,6 +8,7 @@ import {
 } from 'class-validator';
 
 export class UpdateCategoryDto {
+    @ApiPropertyOptional({ example: 'Network', minLength: 2, maxLength: 100 })
     @IsOptional()
     @IsString()
     @IsNotEmpty()
@@ -14,6 +16,7 @@ export class UpdateCategoryDto {
     @MaxLength(100)
     name?: string;
 
+    @ApiPropertyOptional({ example: 'Updated description', maxLength: 500 })
     @IsOptional()
     @IsString()
     @MaxLength(500)
