@@ -1,13 +1,16 @@
-import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
-import { PrismaClient } from '@prisma/client';
+import { describe, expect, it, vi } from 'vitest';
+import { PrismaService } from './prisma.service.js';
 
-@Injectable()
-export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
-  async onModuleInit() {
-    await this.$connect();
-  }
+describe('PrismaService', () => {
+  it('calls $connect on module init and $disconnect on module destroy', async () => {
+    const service = new PrismaService();
+    const connectSpy = vi.spyOn(service, '$connect').mockResolvedValue();
+    const disconnectSpy = vi.spyOn(service, '$disconnect').mockResolvedValue();
 
-  async onModuleDestroy() {
-    await this.$disconnect();
-  }
-}
+    await service.onModuleInit();
+    await service.onModuleDestroy();
+
+    expect(connectSpy).toHaveBeenCalledTimes(1);
+    expect(disconnectSpy).toHaveBeenCalledTimes(1);
+  });
+});

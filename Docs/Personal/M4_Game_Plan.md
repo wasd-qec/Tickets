@@ -6,15 +6,16 @@ Step-by-step guide to finish **M4 (Feature Complete — Week 12)** per `Docs/Per
 
 ## 0. M4 Requirements Checklist (Project Guideline)
 
-| # | Requirement | Target in This Repo |
-|---|---|---|
-| **1** | Every MVP user story works end to end | Stories 1–4 and 6–10 in `PROPOSAL_V2.md` work cleanly across `ticket_web/` + `ticket_api/` + PostgreSQL |
-| **2** | Stretch feature implemented | Server-side **search, filter, and pagination (10 per page)** on `GET /api/tickets` wired into `TicketQueueView.vue` |
-| **3** | Unit tests for core services; e2e tests for main endpoints; all green | Vitest unit tests (`ticket_api/src/**/*.spec.ts`) + Supertest e2e tests (`ticket_api/test/*.e2e-spec.ts`) |
-| **4** | Swagger documentation available | `@nestjs/swagger` served at `http://localhost:3000/api/docs` with Bearer JWT auth |
-| **5** | Written M4 "Explain" answer | `Docs/M4/M4.md` (and `MILESTONES.md`): *"Pick one test. What bug would it catch?"* |
+| #           | Requirement                                                           | Target in This Repo                                                                                                           |
+| ----------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| **1** | Every MVP user story works end to end                                 | Stories 1–4 and 6–10 in `PROPOSAL_V2.md` work cleanly across `ticket_web/` + `ticket_api/` + PostgreSQL               |
+| **2** | Stretch feature implemented                                           | Server-side **search, filter, and pagination (10 per page)** on `GET /api/tickets` wired into `TicketQueueView.vue` |
+| **3** | Unit tests for core services; e2e tests for main endpoints; all green | Vitest unit tests (`ticket_api/src/**/*.spec.ts`) + Supertest e2e tests (`ticket_api/test/*.e2e-spec.ts`)                 |
+| **4** | Swagger documentation available                                       | `@nestjs/swagger` served at `http://localhost:3000/api/docs` with Bearer JWT auth                                         |
+| **5** | Written M4 "Explain" answer                                           | `Docs/M4/M4.md` (and `MILESTONES.md`): *"Pick one test. What bug would it catch?"*                                      |
 
 > **Ground rules reminder:**
+>
 > - Keep ESM `.js` extensions on all relative imports inside `ticket_api/src/` and `ticket_api/test/` (`nodenext`).
 > - If PowerShell blocks `npm`/`npx`, use `npm.cmd`/`npx.cmd`.
 
@@ -25,11 +26,13 @@ Step-by-step guide to finish **M4 (Feature Complete — Week 12)** per `Docs/Per
 These are the exact gaps currently in `ticket_api/` and `ticket_web/` against Stories 1–4 and 6–10:
 
 ### 1.1 Fix `ClaimedTicketsView.vue` Tab & Filter Bug (Story 7)
+
 - In `ticket_web/src/views/ClaimedTicketsView.vue`, line 72 currently renders `v-for="t in tickets"` instead of `v-for="t in Mytickets"`, ignoring both the `assignedToId` filter and the `ALL` / `OPEN` / `COMPLETED` tabs.
 - Update the loop to `v-for="t in Mytickets"`, add an empty-state box when `Mytickets.length === 0`, and remove the unused `getTicketById` import.
 - Read `t.category?.name ?? getCategoryName(categories, t.categoryId)` so embedded category data is used directly.
 
 ### 1.2 Fix Technician Comment Visibility on Unassigned Tickets (Stories 4 & 8)
+
 - In `ticket_api/src/comments/comments.service.ts`, `assertTicketAccess()` currently throws `403 Forbidden` whenever `user.role === Role.TECHNICIAN && ticket.assignedToId !== user.id` on **both** `findByTicket` (`GET`) and `create` (`POST`).
 - Because `TicketDetailView.vue` calls `getTicketById()` and `getCommentsByTicket()` together in `Promise.all(...)`, opening an unassigned ticket as a Technician currently fails with `403`.
 - **Fix:**
@@ -37,7 +40,9 @@ These are the exact gaps currently in `ticket_api/` and `ticket_web/` against St
   - `POST /api/comments`: keep `CLIENT` own-ticket check; for `TECHNICIAN`, decide and stay consistent with Story 8 (either allow only when `assignedToId === user.id`, or allow on any active ticket) and mirror the same rule in `TicketDetailView.vue`'s `canPostComment()`.
 
 ### 1.3 Finish `TicketDetailView.vue` Role Actions & Badges (Stories 3, 4, 7, 8)
+
 Update `ticket_web/src/views/TicketDetailView.vue`:
+
 1. **Client Cancel button (Story 3):** When `auth.currentUser?.role === 'CLIENT'` and `ticket.status === 'OPEN'`, show a **Cancel Ticket** button with `ConfirmModal` calling `updateTicket(ticket.id, { status: 'CANCELLED' })`.
 2. **Comment Role Badges (Story 8):** Render `<RoleBadge v-if="c.author?.role" :role="c.author.role" />` beside each non-system comment author.
 3. **Technician View-Only Guard (Story 7):** If `auth.currentUser?.role === 'TECHNICIAN'` and `ticket.assignedToId` is set to a **different** technician, display a view-only banner and hide/disable the Staff Actions controls and comment box.
@@ -45,11 +50,13 @@ Update `ticket_web/src/views/TicketDetailView.vue`:
 5. **Comment Lock Sync:** In `canPostComment(ticket)`, disallow commenting if `CLOSED`/`CANCELLED`, or if a Technician is not allowed to post on unassigned/other-tech tickets.
 
 ### 1.4 Use Server `_count.tickets` in `CategoriesView.vue` (Story 9)
+
 - In `ticket_web/src/views/CategoriesView.vue`, `loadData()` currently fetches both `getCategories()` and `getTickets()` just to compute usage counts client-side.
 - Use `cat._count?.tickets ?? 0` returned by `GET /api/categories` and remove the redundant `getTickets()` call.
 - Check `ticket_api/src/categories/categories.service.ts` `remove(id)`: ensure deleting a category referenced by tickets throws `409 Conflict` (or `400 Bad Request` — keep consistent with `Docs/M2/api.md` and your e2e tests).
 
 ### 1.5 Verify Registration Validation Alignment (Story 1)
+
 - In `ticket_web/src/views/RegisterView.vue`, match `RegisterDto`'s alphanumeric/underscore rule (`/^[a-zA-Z0-9_]+$/`) client-side so invalid usernames are caught before hitting the API.
 
 ---
@@ -59,6 +66,7 @@ Update `ticket_web/src/views/TicketDetailView.vue`:
 Your chosen stretch feature in `PROPOSAL_V2.md` is **Search + filter + pagination (10 items per page)** backed by the API.
 
 ### 2.1 Return Total Count & Pagination Metadata from `GET /api/tickets`
+
 Currently `TicketsService.findAll(query)` in `ticket_api/src/tickets/tickets.service.ts` returns `Ticket[]` with `take = Math.min(query.limit ?? 100, 100)` and no total count, while `TicketQueueView.vue` fetches all tickets and slices client-side.
 
 1. Update `TicketQueryDto` (`ticket_api/src/tickets/dto/ticket-query.dto.ts`):
@@ -80,6 +88,7 @@ Currently `TicketsService.findAll(query)` in `ticket_api/src/tickets/tickets.ser
    - *(If you prefer keeping `GET /api/tickets` returning `Ticket[]`, expose `X-Total-Count` header with `exposedHeaders: ['X-Total-Count']` in CORS — pick one shape and document it in Swagger and `Docs/M2/api.md`.)*
 
 ### 2.2 Wire Query Params into `ticket_web/`
+
 1. In `ticket_web/src/services/api.ts`, update `getTickets(params?: TicketQueryParams)` to build a `URLSearchParams` query string (`/tickets?search=...&status=...&priority=...&categoryId=...&group=...&page=...&limit=10`).
 2. Update callers (`TicketQueueView.vue`, `MyTicketsView.vue`, `ClaimedTicketsView.vue`) for the response shape:
    - **`TicketQueueView.vue`**: Watch `activeToggle`, `statusFilter`, `priorityFilter`, `categoryFilter`, `currentPage`, and debounced `search` (~300ms) -> call `getTickets({ ..., page: currentPage.value, limit: 10 })` and render `totalPages` from the API response.
@@ -93,12 +102,14 @@ Currently `TicketsService.findAll(query)` in `ticket_api/src/tickets/tickets.ser
 Required by Project Guideline M4 (`Swagger documentation available`) and Appendix B (`Swagger at /api/docs`).
 
 ### 3.1 Install Package
+
 ```powershell
 cd ticket_api
 npm install @nestjs/swagger
 ```
 
 ### 3.2 Configure Swagger in `ticket_api/src/main.ts`
+
 After `app.setGlobalPrefix('api')` and before `app.listen(...)`:
 
 ```ts
@@ -116,6 +127,7 @@ SwaggerModule.setup('api/docs', app, document);
 ```
 
 ### 3.3 Decorate Controllers & DTOs
+
 - Add `@ApiTags('auth' | 'categories' | 'users' | 'tickets' | 'comments')` to each controller.
 - Add `@ApiBearerAuth()` to every controller/route guarded by `JwtAuthGuard` (all except `POST /api/auth/register` and `POST /api/auth/login`).
 - Add `@ApiProperty()` / `@ApiPropertyOptional()` (with `enum`, `example`, `nullable`) to all DTOs under `src/*/dto/*.dto.ts` so Swagger UI renders full request schemas and query parameters cleanly.
@@ -128,6 +140,7 @@ SwaggerModule.setup('api/docs', app, document);
 `ticket_api/` is already configured with **Vitest** (`vitest.config.ts`, `vitest.config.e2e.ts`) and **Supertest**.
 
 ### 4.1 Unit Tests for Core Services (`ticket_api/src/**/*.spec.ts`)
+
 Create focused unit tests mocking `PrismaService` (and `JwtService` for auth) with `vi.fn()` — no database required:
 
 1. **`src/auth/auth.service.spec.ts`**:
@@ -147,12 +160,14 @@ Create focused unit tests mocking `PrismaService` (and `JwtService` for auth) wi
    - `remove()` rejects self-deletion (`id === currentUserId` -> `BadRequestException` `400`).
 
 Run unit tests:
+
 ```powershell
 cd ticket_api
 npm test
 ```
 
 ### 4.2 E2E Tests for Main Endpoints (`ticket_api/test/*.e2e-spec.ts`)
+
 1. Create a shared test bootstrap helper (`ticket_api/test/test-app.ts`) that mirrors `src/main.ts` **exactly**:
    - `app.setGlobalPrefix('api')`
    - `app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }))`
@@ -176,6 +191,7 @@ npm test
      - `DELETE /api/comments/:id` on a `isSystem: true` comment -> `400` even as `ADMIN`.
 
 Run e2e tests (with PostgreSQL running via `docker compose up -d postgres`):
+
 ```powershell
 cd ticket_api
 npm run test:e2e

@@ -6,7 +6,6 @@ import {
 import bcrypt from 'bcrypt';
 import { CreateUserDto } from './dto/create-user.dto.js';
 import { UpdateUserDto } from './dto/update-user.dto.js';
-import { Role, type User } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { USER_SELECT } from '../common/selects/user-select.js';
 
